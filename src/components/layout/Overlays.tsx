@@ -2,11 +2,13 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ArrowRight,
   Bell,
+  BookOpen,
   ChartColumn,
   CircleAlert,
   CircleCheck,
   CircleX,
   Download,
+  Hand,
   House,
   Info,
   Layers,
@@ -17,6 +19,7 @@ import {
   Sun,
   TriangleAlert,
   Monitor,
+  Volume2,
   X,
 } from 'lucide-react';
 import { Modal } from '../ui/Modal';
@@ -32,6 +35,7 @@ import {
 import { ProjectGlyph, ResourceGlyph } from '../icons/Glyphs';
 import { envLabel } from '../../lib/derive';
 import type { ThemePref } from '../../lib/types';
+import { triggerFeedback } from '../../lib/feedback';
 
 /* ----------------------------- Notifications ------------------------------ */
 
@@ -355,7 +359,7 @@ export function CommandPalette() {
 
 export function MoreSheet() {
   const app = useApp();
-  const { moreOpen, setMoreOpen, themePref, setThemePref, exportSnapshot, source, dataMode } = app;
+  const { moreOpen, setMoreOpen, themePref, setThemePref, exportSnapshot, source, dataMode, feedback, setFeedback } = app;
   const close = () => setMoreOpen(false);
   const go = (href: string) => {
     close();
@@ -387,10 +391,54 @@ export function MoreSheet() {
             <span className="sheet-link-icon"><Settings size={19} aria-hidden="true" /></span>
             <span className="sheet-link-text">
               <span className="sheet-link-title">Connections &amp; settings</span>
-              <span className="sheet-link-sub">Data source, import/export, coverage</span>
+              <span className="sheet-link-sub">Data source, import/export, theme</span>
             </span>
             <ArrowRight size={16} aria-hidden="true" />
           </a>
+          <a href="#/help" className="sheet-link" onClick={(e) => { e.preventDefault(); go('#/help'); }}>
+            <span className="sheet-link-icon"><BookOpen size={19} aria-hidden="true" /></span>
+            <span className="sheet-link-text">
+              <span className="sheet-link-title">Help &amp; guide</span>
+              <span className="sheet-link-sub">Quick start, badges and tour</span>
+            </span>
+            <ArrowRight size={16} aria-hidden="true" />
+          </a>
+        </div>
+        <div className="sheet-section">
+          <div className="sheet-label">Feedback</div>
+          <div className="sheet-switches">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={feedback.sound}
+              className="sheet-switch"
+              onClick={() => {
+                const next = !feedback.sound;
+                setFeedback({ sound: next });
+                if (next) triggerFeedback('select');
+              }}
+            >
+              <span className="sheet-switch-icon" aria-hidden="true"><Volume2 size={18} /></span>
+              <span className="sheet-switch-label">Sound</span>
+              <span className={cx('switch', feedback.sound && 'is-on')} aria-hidden="true"><span className="switch-thumb" /></span>
+            </button>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={feedback.haptics}
+              className="sheet-switch"
+              onClick={() => {
+                const next = !feedback.haptics;
+                setFeedback({ haptics: next });
+                if (next) triggerFeedback('select');
+              }}
+            >
+              <span className="sheet-switch-icon" aria-hidden="true"><Hand size={18} /></span>
+              <span className="sheet-switch-label">Touch feedback</span>
+              <span className={cx('switch', feedback.haptics && 'is-on')} aria-hidden="true"><span className="switch-thumb" /></span>
+            </button>
+          </div>
+          <p className="sheet-note">Light generated tones and haptics on taps, toggles and alerts.</p>
         </div>
         <div className="sheet-section">
           <div className="sheet-label">Appearance</div>

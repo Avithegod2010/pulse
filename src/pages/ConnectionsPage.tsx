@@ -8,9 +8,13 @@ import {
   Download,
   FileJson,
   FlaskConical,
+  Hand,
   HardDrive,
   Info,
   KeyRound,
+  BookOpen,
+  PlayCircle,
+  Volume2,
   Monitor,
   Moon,
   Plug,
@@ -26,6 +30,7 @@ import { ConfirmDialog } from '../components/ui/Modal';
 import { ProviderGlyph } from '../components/icons/Glyphs';
 import { Badge, Button, Segmented, cx } from '../components/ui/Ui';
 import { probeLiveAdapter, type LiveProbeResult } from '../lib/providers/cloudflareWorkerProvider';
+import { triggerFeedback } from '../lib/feedback';
 import { fmtDayFull, fmtIstDateTime, fmtIstShort, fmtUtcDateTime, pluralize } from '../lib/format';
 import type { CoverageState, ThemePref } from '../lib/types';
 import type { Route } from '../router';
@@ -76,11 +81,22 @@ export function ConnectionsPage({ route }: { route: ConnectionsRoute }) {
     toggleSidebar,
     isMobile,
     pushToast,
+    feedback,
+    setFeedback,
+    openTour,
   } = app;
 
   const fileRef = useRef<HTMLInputElement>(null);
   const [confirmDemo, setConfirmDemo] = useState(false);
   const [confirmLocal, setConfirmLocal] = useState(false);
+
+  const updateFeedback = (patch: { sound?: boolean; haptics?: boolean }) => {
+    setFeedback(patch);
+    if (patch.sound === true || patch.haptics === true) triggerFeedback('select');
+    else triggerFeedback('tap');
+    if (patch.sound !== undefined) pushToast(patch.sound ? 'Sound on' : 'Sound off', 'info');
+    else if (patch.haptics !== undefined) pushToast(patch.haptics ? 'Touch feedback on' : 'Touch feedback off', 'info');
+  };
   const [probe, setProbe] = useState<{ checking: boolean; result: LiveProbeResult | null }>({ checking: false, result: null });
   const [dragging, setDragging] = useState(false);
 
@@ -441,6 +457,51 @@ export function ConnectionsPage({ route }: { route: ConnectionsRoute }) {
           <p className="conn-hint">On tablets the sidebar always collapses to the 76 px rail. On phones navigation moves to the bottom bar and the menu sheet.</p>
         </section>
 
+        <section className="card card-pad conn-card" id="feedback" aria-labelledby="conn-feedback-title">
+          <h2 id="conn-feedback-title" className="section-title">
+            Sound &amp; touch feedback
+          </h2>
+          <p className="section-sub">Soft generated tones and light haptics, made on this device. Turn either off whenever you like.</p>
+          <div className="help-switches conn-switches">
+            <div className="help-switch-row">
+              <span className="help-switch-icon" aria-hidden="true"><Volume2 size={19} /></span>
+              <span className="help-switch-text">
+                <span className="help-switch-label">Sound</span>
+                <span className="help-switch-desc">Quiet tones for taps, toggles and alerts.</span>
+              </span>
+              <button type="button" role="switch" aria-checked={feedback.sound} aria-label="Sound" className={cx('switch', feedback.sound && 'is-on')} onClick={() => updateFeedback({ sound: !feedback.sound })}>
+                <span className="switch-thumb" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="help-switch-row">
+              <span className="help-switch-icon" aria-hidden="true"><Hand size={19} /></span>
+              <span className="help-switch-text">
+                <span className="help-switch-label">Touch feedback</span>
+                <span className="help-switch-desc">Haptic vibration on taps, toggles and alerts.</span>
+              </span>
+              <button type="button" role="switch" aria-checked={feedback.haptics} aria-label="Touch feedback" className={cx('switch', feedback.haptics && 'is-on')} onClick={() => updateFeedback({ haptics: !feedback.haptics })}>
+                <span className="switch-thumb" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <section className="card card-pad conn-card" id="help-card" aria-labelledby="conn-help-title">
+          <h2 id="conn-help-title" className="section-title">
+            Help &amp; guide
+          </h2>
+          <p className="section-sub">New to Pulse, or want the 30-second refresher? The guide covers the screens, data badges and privacy.</p>
+          <div className="conn-help-actions">
+            <a className="btn btn-secondary" href="#/help">
+              <span className="btn-icon"><BookOpen size={16} aria-hidden="true" /></span>
+              <span className="btn-label">Open Help &amp; guide</span>
+            </a>
+            <Button variant="secondary" icon={<PlayCircle size={16} aria-hidden="true" />} onClick={openTour}>
+              Replay welcome guide
+            </Button>
+          </div>
+        </section>
+
         <section className="card card-pad conn-card" aria-labelledby="conn-local-title">
           <h2 id="conn-local-title" className="section-title">
             Local data &amp; privacy
@@ -509,7 +570,7 @@ export function ConnectionsPage({ route }: { route: ConnectionsRoute }) {
         title="Reset all local data?"
         description={
           <>
-            This clears every <span className="mono">pulse.v1.*</span> entry in this browser: notes ({localCounts.notes}), favorites ({localCounts.favorites}), checklists and local acknowledgments, saved views, filters, date range, theme, sidebar preference and any imported snapshot (the app returns to the built-in demo data). This cannot be undone.
+            This clears every <span className="mono">pulse.v1.*</span> entry in this browser: notes ({localCounts.notes}), favorites ({localCounts.favorites}), checklists and local acknowledgments, saved views, filters, date range, theme, sidebar preference, sound/touch feedback settings, welcome-guide state and any imported snapshot (the app returns to the built-in demo data). This cannot be undone.
           </>
         }
         confirmLabel="Reset local data"

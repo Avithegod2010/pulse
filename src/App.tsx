@@ -9,6 +9,8 @@ import { ResourcesPage } from './pages/ResourcesPage';
 import { UsagePage } from './pages/UsagePage';
 import { IncidentsPage } from './pages/IncidentsPage';
 import { ConnectionsPage } from './pages/ConnectionsPage';
+import { HelpPage } from './pages/HelpPage';
+import { WelcomeTour } from './components/WelcomeTour';
 import { EmptyState } from './components/ui/Ui';
 
 const TITLES: Record<string, string> = {
@@ -19,6 +21,7 @@ const TITLES: Record<string, string> = {
   usage: 'Usage & limits',
   incidents: 'Incidents',
   connections: 'Connections & settings',
+  help: 'Help & guide',
   notFound: 'Not found',
 };
 
@@ -58,6 +61,9 @@ function RoutedApp() {
     case 'connections':
       page = <ConnectionsPage route={route} />;
       break;
+    case 'help':
+      page = <HelpPage />;
+      break;
     default:
       page = (
         <div className="page">
@@ -78,7 +84,12 @@ function RoutedApp() {
       );
   }
 
-  return <AppShell route={route}>{page}</AppShell>;
+  return (
+    <>
+      <AppShell route={route}>{page}</AppShell>
+      <WelcomeTour />
+    </>
+  );
 }
 
 export default function App() {

@@ -36,6 +36,13 @@ import {
   writeJSON,
 } from '../lib/storage';
 import { downloadTextFile } from '../hooks/download';
+import {
+  DEFAULT_FEEDBACK,
+  getFeedbackPrefs,
+  setFeedbackPrefs,
+  triggerFeedback,
+  type FeedbackPrefs,
+} from '../lib/feedback';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import type { IncidentFilter } from '../router';
 import { enumerateDays, utcDateOf } from '../lib/format';
@@ -130,6 +137,12 @@ interface AppContextValue {
   selectedMeter: string;
   setSelectedMeter: (id: string) => void;
   clearLocalUserData: () => void;
+  /* feedback & onboarding */
+  feedback: FeedbackPrefs;
+  setFeedback: (patch: Partial<FeedbackPrefs>) => void;
+  tourOpen: boolean;
+  openTour: () => void;
+  closeTour: () => void;
   /* ui */
   paletteOpen: boolean;
   setPaletteOpen: (open: boolean) => void;
@@ -261,6 +274,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const systemDark = useMediaQuery('(prefers-color-scheme: dark)');
   const resolvedTheme: ResolvedTheme = themePref === 'system' ? (systemDark ? 'dark' : 'light') : themePref;
 
+  /* --------------------------- feedback & tour ----------------------------- */
+  const [feedback, setFeedbackState] = useState<FeedbackPrefs>(() => getFeedbackPrefs());
+  const setFeedback = useCallback((patch: Partial<FeedbackPrefs>) => {
+    setFeedbackState(setFeedbackPrefs(patch));
+  }, []);
+  const [tourOpen, setTourOpen] = useState<boolean>(
+    () => readJSON<boolean>(STORAGE_KEYS.onboarded, false, (v): v is boolean => typeof v === 'boolean') !== true,
+  );
+  const openTour = useCallback(() => setTourOpen(true), []);
+  const closeTour = useCallback(() => {
+    setTourOpen(false);
+    writeJSON(STORAGE_KEYS.onboarded, true);
+  }, []);
+
   useEffect(() => {
     const root = document.documentElement;
     root.dataset.theme = resolvedTheme;
@@ -326,6 +353,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const pushToast = useCallback((message: string, tone: Toast['tone'] = 'success') => {
     const id = ++toastSeq.current;
     setToasts((prev) => [...prev.slice(-3), { id, message, tone }]);
+    if (tone === 'success') triggerFeedback('success');
+    else if (tone === 'error') triggerFeedback('error');
+    else if (tone === 'warning') triggerFeedback('warning');
     window.setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 4600);
@@ -339,6 +369,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           message: 'Import rejected — the file is larger than 10 MB. Your current data was not changed.',
           details: [`${file.name} is ${(file.size / (1024 * 1024)).toFixed(1)} MB.`],
         });
+        triggerFeedback('error');
         return false;
       }
       let raw: unknown;
@@ -351,6 +382,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           message: 'Import rejected — the file is not valid JSON. Your current data was not changed.',
           details: [err instanceof Error ? err.message : String(err)],
         });
+        triggerFeedback('error');
         return false;
       }
       const result = loadManualSnapshot(raw, { fileName: file.name });
@@ -360,6 +392,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           message: result.error?.message ?? 'Import rejected. Your current data was not changed.',
           details: result.error?.details ?? [],
         });
+        triggerFeedback('error');
         return false;
       }
       const payload = result.payload;
@@ -545,6 +578,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setResourceFiltersState(DEFAULT_RESOURCE_FILTERS);
     setIncidentFiltersState(DEFAULT_INCIDENT_FILTERS);
     setSelectedMeterState('workers-requests');
+    setFeedbackState(setFeedbackPrefs({ ...DEFAULT_FEEDBACK }));
+    removeKey(STORAGE_KEYS.feedback);
     pushToast('Cleared all local data, including any saved snapshot', 'info');
   }, [pushToast]);
 
@@ -602,6 +637,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     selectedMeter,
     setSelectedMeter,
     clearLocalUserData,
+    feedback,
+    setFeedback,
+    tourOpen,
+    openTour,
+    closeTour,
     paletteOpen,
     setPaletteOpen,
     notificationsOpen,

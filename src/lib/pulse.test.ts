@@ -21,6 +21,7 @@ import { parseSnapshot, serializeSnapshot, snapshotFileName } from './snapshot';
 import { sanitizeLogLines, sanitizeText } from './sanitize';
 import { loadManualSnapshot } from './providers/manualSnapshotAdapter';
 import { decodePersistedSnapshot, encodePersistedSnapshot, PERSISTED_SNAPSHOT_VERSION } from './storage';
+import { DEFAULT_FEEDBACK, getFeedbackPrefs, setFeedbackPrefs, triggerFeedback } from './feedback';
 import { demoProvider } from './providers/demoProvider';
 import { probeLiveAdapter, LIVE_SNAPSHOT_ENDPOINT } from './providers/cloudflareWorkerProvider';
 import type { PulseSnapshot } from './types';
@@ -633,5 +634,17 @@ describe('persisted snapshot record', () => {
     expect(encodePersistedSnapshot(snapshot, '   ', importedAt).fileName).toBeNull();
     const decoded = decodePersistedSnapshot({ v: 1, importedAt, fileName: 42, snapshot });
     expect(decoded?.fileName).toBeNull();
+  });
+});
+
+describe('feedback preferences', () => {
+  it('defaults to sound and haptics enabled and never throws without a DOM', () => {
+    expect(DEFAULT_FEEDBACK).toEqual({ sound: true, haptics: true });
+    expect(() => triggerFeedback('tap')).not.toThrow();
+    expect(() => triggerFeedback('alert')).not.toThrow();
+    const current = getFeedbackPrefs();
+    expect(typeof current.sound).toBe('boolean');
+    expect(setFeedbackPrefs({ sound: false }).sound).toBe(false);
+    expect(setFeedbackPrefs({ sound: true }).sound).toBe(true);
   });
 });

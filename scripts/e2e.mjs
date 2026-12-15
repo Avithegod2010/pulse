@@ -27,6 +27,12 @@ async function openPage(browser, opts = {}) {
   if (opts.storage) {
     await page.addInitScript((s) => { try { for (const [k, v] of Object.entries(s)) if (!localStorage.getItem(k)) localStorage.setItem(k, v); } catch {} }, opts.storage);
   }
+  if (!opts.tour) {
+    await page.addInitScript(() => { try { if (!localStorage.getItem('pulse.v1.onboarded')) localStorage.setItem('pulse.v1.onboarded', 'true'); } catch {} });
+  }
+  if (!opts.feedback) {
+    await page.addInitScript(() => { try { if (!localStorage.getItem('pulse.v1.feedback')) localStorage.setItem('pulse.v1.feedback', JSON.stringify({ sound: false, haptics: false })); } catch {} });
+  }
   await page.goto(BASE + '/' + (opts.hash ?? '#/'), { waitUntil: 'load' });
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(250);
@@ -564,6 +570,71 @@ for (const vp of [{ w: 1536, h: 1024 }, { w: 1024, h: 768 }, { w: 768, h: 1024 }
   await page.goto(BASE + '/#/does-not-exist', { waitUntil: 'load' });
   await page.waitForTimeout(200);
   check('unknown route shows 404 page', (await page.locator('.empty-title').innerText()).includes('Page not found'));
+  await context.close();
+}
+
+/* ====================== 13. Guide, Help & feedback ======================== */
+{
+  const { context, page } = await openPage(browser, { theme: 'dark', tour: true, width: 390, height: 844, mobile: true, hash: '#/' });
+  await page.waitForTimeout(250);
+  check('first launch shows the welcome guide', await page.locator('.tour-panel').isVisible());
+  check('welcome guide starts at step 1 of 5', /step 1 of 5/i.test(await page.locator('.tour-step-label').innerText()));
+  for (let i = 0; i < 4; i += 1) {
+    await page.locator('.tour-actions .btn-primary').click();
+    await page.waitForTimeout(160);
+  }
+  check('welcome guide advances to the final step', /step 5 of 5/i.test(await page.locator('.tour-step-label').innerText()));
+  await page.locator('.tour-actions .btn-primary').click();
+  await page.waitForTimeout(250);
+  check('finishing the guide closes it', (await page.locator('.tour-panel').count()) === 0);
+  check('onboarding completion is stored', (await page.evaluate(() => localStorage.getItem('pulse.v1.onboarded'))) === 'true');
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForTimeout(350);
+  check('welcome guide does not reappear after reload', (await page.locator('.tour-panel').count()) === 0);
+
+  check('mobile overview shows its needs-attention list', (await page.locator('.ov-m-attention .ov-m-alert').count()) >= 1);
+  check('mobile overview project table is compact (no deploy column visible)', !(await page.locator('.ov-projects-table thead').isVisible()));
+
+  await page.goto(BASE + '/#/resources', { waitUntil: 'load' });
+  await page.waitForTimeout(320);
+  check('mobile resources hides advanced filters by default', !(await page.locator('#res-advanced-filters').isVisible()));
+  await page.locator('.res-filter-toggle').click();
+  await page.waitForTimeout(220);
+  check('mobile resources filter button reveals advanced filters', await page.locator('#res-advanced-filters').isVisible());
+
+  await page.getByRole('button', { name: 'Menu and settings' }).click();
+  await page.waitForTimeout(260);
+  const sheetText = await page.locator('.more-sheet').innerText();
+  check('menu sheet includes Help & guide and feedback toggles', sheetText.includes('Help & guide') && sheetText.includes('Sound') && sheetText.includes('Touch feedback'));
+  await page.locator('.more-sheet .sheet-switch', { hasText: 'Sound' }).click();
+  await page.waitForTimeout(180);
+  const fb = await page.evaluate(() => JSON.parse(localStorage.getItem('pulse.v1.feedback') || '{}'));
+  check('sound switch persists the feedback preference', fb.sound === true);
+
+  await page.locator('.more-sheet').getByRole('link', { name: /Help & guide/ }).click();
+  await page.waitForTimeout(380);
+  check('menu sheet navigates to Help & guide', (await page.evaluate(() => location.hash)) === '#/help' && (await page.locator('h1').innerText()) === 'Help & guide');
+  check('help page shows four quick-start steps', (await page.locator('.help-step').count()) === 4);
+  check('help page explains how to bring your own data', (await page.locator('.help-page').innerText()).includes('Import snapshot'));
+  await page.getByRole('button', { name: 'Replay welcome guide' }).click();
+  await page.waitForTimeout(260);
+  check('welcome guide can be replayed from Help', await page.locator('.tour-panel').isVisible());
+  await page.locator('.tour-skip').click();
+  await page.waitForTimeout(220);
+  check('skipping the guide closes it', (await page.locator('.tour-panel').count()) === 0);
+  await context.close();
+}
+
+/* ====================== 14. Desktop Help & feedback ======================= */
+{
+  const { context, page } = await openPage(browser, { theme: 'light', hash: '#/help' });
+  check('help page renders on desktop with all sections', (await page.locator('.help-card').count()) >= 5);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  check('help page has no horizontal overflow', overflow <= 0, String(overflow));
+  await page.goto(BASE + '/#/connections', { waitUntil: 'load' });
+  await page.waitForTimeout(300);
+  check('connections page includes sound and touch feedback switches', (await page.locator('#feedback [role="switch"]').count()) === 2);
+  check('connections page links to Help & guide', (await page.locator('#help-card a[href="#/help"]').count()) === 1);
   await context.close();
 }
 

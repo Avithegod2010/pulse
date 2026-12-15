@@ -25,6 +25,7 @@ accessible SVG components. Licensed under the [MIT License](LICENSE).
 | **Incidents** | Inbox with search, project filter and All/Open/Resolved tabs. Detail view with stats, per-minute error timeline, redacted log excerpt with sanitized copy, checklist, local acknowledgment and honest unavailable states. |
 | **Connections & settings** | Source mode, observation window, last sync (IST + UTC), read coverage (Covered / Simulated / Missing), permission gaps, import/export with validation, reset-to-demo confirmation, server-side live adapter guidance with a real `/api/snapshot` probe, optional provider setup guidance, theme preference, sidebar control and local-data reset. |
 | **Android app** | Native shell around the same responsive web app (Capacitor, app id `dev.pulse.app`). Bundles the built assets offline; no remote URL is loaded. |
+| **Guide & feedback** | Five-step welcome guide on first launch (replayable from Help & guide), a Help page with quick start, badge glossary, import steps and FAQ, plus on-device sound, haptics and vibration with independent Sound / Touch feedback switches in Settings and the phone menu. |
 
 Global: command palette (`Ctrl K` / `⌘ K`) searching projects, resources, incidents, pages
 and actions; notification inbox with the same deduplicated alerts; theme toggle; toasts;
@@ -46,10 +47,10 @@ npm run dev          # http://localhost:5173
 | --- | --- |
 | `npm run dev` | Vite development server |
 | `npm run typecheck` | Type check app + worker adapter |
-| `npm run test` | 48 Vitest unit tests (validation, derivation, persistence, sanitizers, formatters) |
+| `npm run test` | 49 Vitest unit tests (validation, derivation, persistence, feedback, sanitizers, formatters) |
 | `npm run build` | Type check + production build into `dist/` |
 | `npm run preview` | Serve the production build at http://localhost:4173 |
-| `npm run e2e` | 151 Playwright checks against a running server |
+| `npm run e2e` | 172 Playwright checks against a running server |
 | `npm run shots` | Reference-matching screenshots into `shots/` |
 | `npm run shots:extra` | Extra viewports and dark inner screens into `shots/` |
 | `npm run android:sync` | Build web app + sync assets into the Android project |
@@ -84,6 +85,11 @@ The copied web assets and generated Capacitor config are committed for the same 
 Requirements for building the APK: JDK 21 and Android SDK Platform 37 (and a recent
 Gradle via the included wrapper, 9.8.2). Debug APKs are signed with the builder's debug
 key; production signing keys belong in your CI secret store and must never be committed.
+
+Touch feedback uses the WebView vibration API (the manifest declares `VIBRATE`); sounds are
+short tones synthesized at runtime with the Web Audio API, so the APK bundles no audio
+files, requests no audio permission and adds no plugin dependency. Both default to on and
+are stored in `pulse.v1.feedback`.
 
 ---
 
@@ -169,8 +175,10 @@ Import/export uses the Pulse JSON shape:
 
 Stored in `localStorage` under `pulse.v1.*` in this browser only: theme, sidebar state,
 date range, selected meter, resource/incident/project filters, notes, favourites, saved
-views, incident checklist, local acknowledgments and the last imported snapshot
-(`pulse.v1.snapshot`). No analytics, no telemetry, no background polling, no remote writes.
+views, incident checklist, local acknowledgments, sound/touch feedback preferences
+(`pulse.v1.feedback`), welcome-guide completion (`pulse.v1.onboarded`) and the last
+imported snapshot (`pulse.v1.snapshot`). No analytics, no telemetry, no background polling,
+no remote writes.
 
 ---
 
@@ -186,6 +194,11 @@ views, incident checklist, local acknowledgments and the last imported snapshot
 | 06 incidents | Matched: inbox, tabs, stats, timeline, dark log excerpt with Copy, checklist, actions. Timestamps are IST; numbers derive from the synthetic dataset. |
 | 07 mobile | Matched: phone Overview, Usage and Worker detail sheet. Full tables reflow to compact rows; touch targets ≥ 44 px. |
 
+Mobile-first polish: solid bottom navigation, compact project cards, a compact needs-attention
+list on Overview, collapsible advanced resource filters, one-line incident cards, understated
+usage rows, calm route/card/sheet motion (all disabled under reduced motion) and a first-launch
+welcome guide with a Help page.
+
 Design reference mockups are not included in this repository and are never imported,
 bundled or served by the app. Contrast of key text/background pairs was measured
 (WCAG AA ≥ 4.5:1 for normal text) in both themes; light-theme helper text was darkened
@@ -200,10 +213,10 @@ Run from the repository root:
 | Check | Result |
 | --- | --- |
 | `npm run typecheck` (app + worker adapter) | pass |
-| `npm run test` | 48 / 48 unit tests pass |
+| `npm run test` | 49 / 49 unit tests pass |
 | `npm run build` | pass (Vite production build, no reference PNGs in `dist/`) |
-| `npm run e2e` (dev server) | 151 / 151 checks pass, 0 console errors |
-| `npm run e2e` (production build via `vite preview`) | 151 / 151 checks pass, 0 console errors |
+| `npm run e2e` (dev server) | 172 / 172 checks pass, 0 console errors |
+| `npm run e2e` (production build via `vite preview`) | 172 / 172 checks pass, 0 console errors |
 | Layout checks at 1536×1024, 1024×768, 768×1024, 390×844 | no horizontal overflow on any route |
 
 E2E coverage includes: theme + sidebar persistence, date range presets/custom/persisted,
@@ -216,11 +229,13 @@ acknowledgment persistence, export → import round-trip, invalid and non-JSON r
 with state preserved, imported snapshot persistence across reload, reset-to-demo and
 reset-all-local-data clearing the saved snapshot, stale and partial/limit-reached
 snapshots, verified-zero empty incident state, local adapter probe, mobile bottom
-navigation, menu sheet, detail sheets and 404 route.
+navigation, menu sheet, detail sheets and 404 route. It also covers the first-launch
+welcome guide (persisted dismissal, replay from Help), the Help page, feedback switches in
+the phone menu and Settings, and the collapsible mobile resource filters.
 
 Unit tests cover snapshot validation and round-trip export, derivation consistency,
-coverage states, metering thresholds, sanitizer redaction, formatters and persisted
-snapshot record validation.
+coverage states, metering thresholds, sanitizer redaction, formatters, persisted snapshot
+record validation and feedback preference defaults.
 
 ---
 
@@ -234,13 +249,15 @@ snapshot record validation.
 ├─ src/
 │  ├─ main.tsx, App.tsx, router.ts
 │  ├─ lib/        types, format, sanitize, snapshot (validate/export), demo (fixture), derive (model),
-│  │              sources, projects, storage (localStorage + persisted snapshot), providers/*
-│  ├─ state/      AppContext.tsx (theme, dataset, filters, notes/favourites/saved views/acks/checks, toasts)
+│  │              sources, projects, storage (localStorage + persisted snapshot), feedback (sound/haptics),
+│  │              providers/*
+│  ├─ state/      AppContext.tsx (theme, dataset, filters, feedback/tour, notes/favourites/views/acks, toasts)
 │  ├─ hooks/      useMediaQuery, useDismiss, chart, download
 │  ├─ components/ charts/*, layout/{AppShell, Overlays}, ui/{Ui, Modal, Menu, CodeBlock, MeterGlyph},
-│  │              icons/Glyphs, RangeMenu
-│  ├─ pages/      Overview, Projects, ProjectDetail, Resources, Usage, Incidents, Connections
-│  └─ styles/     tokens + base, shell, components, overview, project, resources, usage, incidents, connections
+│  │              icons/Glyphs, WelcomeTour, RangeMenu
+│  ├─ pages/      Overview, Projects, ProjectDetail, Resources, Usage, Incidents, Connections, Help
+│  └─ styles/     tokens + base, shell, components, overview, project, resources, usage, incidents,
+│                 connections, polish (mobile calm, motion, guide, feedback controls)
 ├─ worker/        wrangler.toml, src/index.ts, README.md   (prepared adapter, not deployed)
 ├─ android/       Capacitor Android project (app/, gradlew, vendored capacitor-android/, synced web assets)
 ├─ scripts/       e2e.mjs, screenshots.mjs, screenshots-extra.mjs, sync-android.mjs, start-dev.mjs

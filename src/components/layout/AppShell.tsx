@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Bell,
   ChartColumn,
@@ -29,6 +29,7 @@ import { formatRangeLabel } from './formatHelpers';
 import { CommandPalette, MobileNotificationsPanel, MoreSheet, NotificationsAnchor, Toasts } from './Overlays';
 import type { ThemePref } from '../../lib/types';
 import type { WorkspaceModel } from '../../lib/derive';
+import { TAP_FEEDBACK_SELECTOR, primeFeedbackAudio, triggerFeedback } from '../../lib/feedback';
 
 /* -------------------------------------------------------------------------- */
 /*  Navigation model                                                          */
@@ -178,6 +179,19 @@ function ProfileMenu({ collapsed }: { collapsed: boolean }) {
             }}
           >
             Connections &amp; settings
+            <ArrowRight size={14} aria-hidden="true" />
+          </a>
+          <a
+            href="#/help"
+            className="popover-link"
+            role="menuitem"
+            onClick={(e) => {
+              e.preventDefault();
+              setOpen(false);
+              navigate('#/help');
+            }}
+          >
+            Help &amp; guide
             <ArrowRight size={14} aria-hidden="true" />
           </a>
           <div className="popover-foot">
@@ -442,8 +456,31 @@ function MobileBottomNav({ route }: { route: Route }) {
 /* -------------------------------------------------------------------------- */
 
 export function AppShell({ route, children }: { route: Route; children: ReactNode }) {
-  const { sidebarCollapsed, isMobile, isTablet } = useApp();
+  const { sidebarCollapsed, isMobile, isTablet, model, tourOpen } = useApp();
   const collapsed = isMobile ? false : isTablet ? true : sidebarCollapsed;
+  const alertCued = useRef(false);
+
+  // One calm feedback layer for every interactive element. The first gesture
+  // after onboarding also plays a single alert cue if anything needs attention.
+  useEffect(() => {
+    const onPointerDown = (event: PointerEvent) => {
+      primeFeedbackAudio();
+      if (!tourOpen && !alertCued.current) {
+        alertCued.current = true;
+        const hasUrgent = model.alerts.some((a) => a.severity === 'error' || a.severity === 'warning');
+        if (hasUrgent) {
+          triggerFeedback('alert');
+          return;
+        }
+      }
+      const target = event.target as Element | null;
+      if (target && typeof target.closest === 'function' && target.closest(TAP_FEEDBACK_SELECTOR)) {
+        triggerFeedback('tap');
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown, { passive: true });
+    return () => document.removeEventListener('pointerdown', onPointerDown);
+  }, [model.alerts, tourOpen]);
 
   const skip = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -467,7 +504,9 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
           <Topbar route={route} collapsed={collapsed} />
         )}
         <main id="main-content" className="app-content" tabIndex={-1}>
-          {children}
+          <div className="route-stage" key={routeKey(route)}>
+            {children}
+          </div>
         </main>
         {!isMobile && (
           <footer className="app-footer">

@@ -11,6 +11,7 @@ export type Route =
   | { name: 'usage'; meter: string | null }
   | { name: 'incidents'; filter: IncidentFilter; id: string | null }
   | { name: 'connections'; section: string | null }
+  | { name: 'help' }
   | { name: 'notFound' };
 
 const PROJECT_TABS: ProjectTab[] = ['summary', 'deployments', 'bindings', 'logs'];
@@ -42,6 +43,8 @@ export function parseRoute(hash: string): Route {
     }
     case 'connections':
       return { name: 'connections', section: q.get('section') };
+    case 'help':
+      return { name: 'help' };
     default:
       return { name: 'notFound' };
   }

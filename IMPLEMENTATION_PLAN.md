@@ -64,9 +64,9 @@ separate verified source.
 
 ### Phase 5 — Verification
 - [x] `npm run typecheck` (app + worker adapter) clean
-- [x] `npm run test` — 48/48 passing
+- [x] `npm run test` — 49/49 passing
 - [x] `npm run build` — production build succeeds
-- [x] `npm run e2e` — 151/151 checks pass on dev server, 0 console errors
+- [x] `npm run e2e` — 172/172 checks pass on dev server, 0 console errors
 - [x] Same E2E suite against `npm run preview` (production build)
 - [x] Screenshot comparison against references; discrepancies fixed (chart label clipping,
       tooltip placement, phone composition, toolbar wrapping, caption clipping, table alignment)
@@ -82,6 +82,23 @@ separate verified source.
 - [x] Android shell: Capacitor 9 (`dev.pulse.app`, minSdk 26, compile/target SDK 37, Java 21) with
       committed web assets and a vendored `android/capacitor-android` module; `npm run android:sync`
       regenerates both. APK compiled through the private cloud builder (no local Gradle).
+
+### Phase 7 — Polish, guide & feedback (added 2026-12-15)
+- [x] On-device feedback engine (`src/lib/feedback.ts`): generated Web Audio tones (no audio files,
+      no licences) and haptic/vibration patterns for tap, select, toggle, refresh, success, warning,
+      error and alert cues; Sound and Touch feedback switches in Help, Settings and the phone menu;
+      defaults on and stored in `pulse.v1.feedback`; manifest `VIBRATE` permission added.
+- [x] First-launch welcome guide (5 steps, replayable from Help & guide and Settings), persisted
+      completion in `pulse.v1.onboarded`; new `#/help` page with quick start, badge glossary,
+      import steps, feedback switches, privacy notes and FAQ.
+- [x] Mobile-first calm pass (`src/styles/polish.css`): solid header/bottom nav, hidden redundant
+      chips, compact Overview with needs-attention list and condensed projects table, compact project
+      cards, collapsible advanced Resource filters, simplified resource rows, quieter Usage rows and
+      one-line Incident cards.
+- [x] Motion: route transitions, staggered mobile card entrance, pop-in tour visuals, animated tab
+      indicator and switch thumb, press-scale feedback on touch devices; all disabled under reduced motion.
+- [x] Tests: 49 unit tests, 172 E2E checks (guide flow + replay, Help, feedback toggles, mobile filters).
+- [x] Android sync (assets + manifest) and updated APK built via the private cloud builder.
 
 ## Deliberate, documented deviations from mockups
 - Demo values are internally consistent rather than copied from illustrations (93,630 requests;

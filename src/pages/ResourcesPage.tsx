@@ -14,6 +14,7 @@ import {
   Search,
   SearchX,
   Server,
+  SlidersHorizontal,
   Star,
   TriangleAlert,
   Trash2,
@@ -62,6 +63,7 @@ export function ResourcesPage({ route }: { route: ResourceRoute }) {
 
   const groupFilter = route.group && ['portfolio', 'peek', 'flagmaster', 'mcp-atlas', 'unmapped'].includes(route.group) ? route.group : null;
   const useSheet = isMobile || isTablet;
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const q = f.q.trim().toLowerCase();
 
   const projectName = (pid: string | null) => model.projects.find((p) => p.id === (pid ?? 'unmapped'))?.name ?? 'Unmapped';
@@ -215,8 +217,19 @@ export function ResourcesPage({ route }: { route: ResourceRoute }) {
                   <Database size={16} aria-hidden="true" /> D1 <span className="type-pill-count">{typeCounts.d1}</span>
                 </button>
               </div>
+              <button
+                type="button"
+                className={cx('res-filter-toggle', mobileFiltersOpen && 'is-open', (f.env !== 'all' || f.favoritesOnly) && 'has-active')}
+                aria-expanded={mobileFiltersOpen}
+                aria-controls="res-advanced-filters"
+                onClick={() => setMobileFiltersOpen((v) => !v)}
+              >
+                <SlidersHorizontal size={16} aria-hidden="true" />
+                Filters
+                {(f.env !== 'all' || f.favoritesOnly) && <span className="res-filter-dot" aria-hidden="true" />}
+              </button>
             </div>
-            <div className="res-toolbar-row res-toolbar-row-2">
+            <div id="res-advanced-filters" className={cx('res-toolbar-row res-toolbar-row-2', mobileFiltersOpen && 'is-open')}>
               <MenuSelect
                 ariaLabel="Filter by environment"
                 value={f.env}

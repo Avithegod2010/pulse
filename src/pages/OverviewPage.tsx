@@ -158,6 +158,34 @@ export function OverviewPage() {
         </section>
       )}
 
+      {/* --------------------- Mobile: needs attention ----------------------- */}
+      {!darkDesktop && isMobile && (
+        <section className="ov-m-attention" aria-labelledby="ov-m-attention-title">
+          <div className="ov-m-attention-head">
+            <h2 id="ov-m-attention-title" className="section-title">
+              Needs attention
+            </h2>
+            <span className="ov-m-attention-count">{model.alerts.length ? `${model.alerts.length} open` : 'All clear'}</span>
+          </div>
+          {model.alerts.length === 0 ? (
+            <div className="ov-m-clear">Nothing needs attention in this dataset.</div>
+          ) : (
+            <div className="ov-m-alert-list">
+              {model.alerts.slice(0, 3).map((alert) => (
+                <a key={alert.id} className={cx('ov-m-alert', `is-${alert.severity}`)} href={alert.href}>
+                  <span className="ov-m-alert-dot" aria-hidden="true" />
+                  <span className="ov-m-alert-text">
+                    <span className="ov-m-alert-title">{alert.title}</span>
+                    <span className="ov-m-alert-sub">{alert.subtitle}</span>
+                  </span>
+                  <ChevronRight size={17} aria-hidden="true" />
+                </a>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
       {/* ------------------------- Chart + right column ---------------------- */}
       <div className="ov-top-grid">
         <section className="card card-pad ov-chart-card" aria-labelledby="ov-requests-title">

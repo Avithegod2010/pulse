@@ -27,10 +27,18 @@ const scenarios = [
   { name: 'x-light-usage-warning', hash: '#/usage?meter=kv-writes', theme: 'light', width: 1536, height: 1024 },
   { name: 'x-light-incident-warning', hash: '#/incidents?id=inc-kv-writes', theme: 'light', width: 1536, height: 1024 },
   { name: 'x-light-imported-overview', hash: '#/', theme: 'light', width: 1536, height: 1024, imported: true },
+  { name: 'x-tour-welcome', hash: '#/', theme: 'dark', width: 390, height: 844, mobile: true, tour: true },
+  { name: 'x-help-light', hash: '#/help', theme: 'light', width: 1536, height: 1024, fullPage: true },
+  { name: 'x-dark-mobile-help', hash: '#/help', theme: 'dark', width: 390, height: 844, mobile: true, fullPage: true },
+  { name: 'x-dark-mobile-projects', hash: '#/projects', theme: 'dark', width: 390, height: 844, mobile: true },
+  { name: 'x-dark-mobile-usage', hash: '#/usage', theme: 'dark', width: 390, height: 844, mobile: true },
+  { name: 'x-light-mobile-connections', hash: '#/connections', theme: 'light', width: 390, height: 844, mobile: true },
+  { name: 'x-light-mobile-project', hash: '#/projects/portfolio', theme: 'light', width: 390, height: 844, mobile: true },
+  { name: 'x-dark-mobile-project', hash: '#/projects/portfolio', theme: 'dark', width: 390, height: 844, mobile: true },
 ];
 
 const filter = process.argv[2];
-const demoText = fs.readFileSync('shots/demo-export.json', 'utf8');
+const demoText = fs.existsSync('shots/demo-export.json') ? fs.readFileSync('shots/demo-export.json', 'utf8') : null;
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 for (const sc of scenarios) {
   if (filter && !sc.name.includes(filter)) continue;
@@ -39,10 +47,18 @@ for (const sc of scenarios) {
   const errors = [];
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(String(e)));
-  await page.addInitScript((t) => { try { if (!localStorage.getItem('pulse.v1.theme')) localStorage.setItem('pulse.v1.theme', JSON.stringify(t)); } catch {} }, sc.theme);
+  await page.addInitScript((opts) => {
+    try {
+      if (!localStorage.getItem('pulse.v1.theme')) localStorage.setItem('pulse.v1.theme', JSON.stringify(opts.theme));
+      if (!opts.tour) {
+        localStorage.setItem('pulse.v1.onboarded', 'true');
+        localStorage.setItem('pulse.v1.feedback', JSON.stringify({ sound: false, haptics: false }));
+      }
+    } catch {}
+  }, { theme: sc.theme, tour: Boolean(sc.tour) });
   await page.goto(BASE + '/' + sc.hash, { waitUntil: 'load' });
   await page.evaluate(() => document.fonts.ready);
-  if (sc.imported) {
+  if (sc.imported && demoText) {
     await page.goto(BASE + '/#/connections', { waitUntil: 'load' });
     await page.waitForTimeout(250);
     await page.setInputFiles('#snapshot-file-input', { name: 'demo-export.json', mimeType: 'application/json', buffer: Buffer.from(demoText) });

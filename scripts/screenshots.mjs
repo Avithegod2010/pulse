@@ -35,7 +35,11 @@ for (const sc of scenarios) {
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.addInitScript((t) => {
-    try { localStorage.setItem('pulse.v1.theme', JSON.stringify(t)); } catch { /* ignore */ }
+    try {
+      localStorage.setItem('pulse.v1.theme', JSON.stringify(t));
+      localStorage.setItem('pulse.v1.onboarded', 'true');
+      localStorage.setItem('pulse.v1.feedback', JSON.stringify({ sound: false, haptics: false }));
+    } catch { /* ignore */ }
   }, sc.theme);
   await page.goto(`${BASE}/${sc.hash}`, { waitUntil: 'load' });
   await page.evaluate(() => document.fonts.ready);

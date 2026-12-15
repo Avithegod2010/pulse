@@ -20,6 +20,8 @@ export const STORAGE_KEYS = {
   savedViews: 'pulse.v1.savedViews',
   range: 'pulse.v1.range',
   usageMeter: 'pulse.v1.usageMeter',
+  feedback: 'pulse.v1.feedback',
+  onboarded: 'pulse.v1.onboarded',
 } as const;
 
 function getStore(): Storage | null {
