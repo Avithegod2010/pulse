@@ -1,0 +1,23 @@
+# Dependencies and build output
+node_modules/
+dist/
+.vite/
+*.local
+*.log
+
+# Generated locally
+shots/
+test-results/
+
+# Environment and secrets — never commit any of these
+.env
+.env.*
+!.env.example
+*.keystore
+*.jks
+keystore.properties
+.wrangler/
+
+# OS / editor
+.DS_Store
+Thumbs.db

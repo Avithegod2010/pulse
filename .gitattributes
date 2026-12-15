@@ -1,0 +1,15 @@
+# Normalise text files to LF so builds behave the same on Windows and Linux runners.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+gradlew text eol=lf
+*.jar binary
+*.png binary
+*.jpg binary
+*.webp binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.apk binary
+*.aab binary

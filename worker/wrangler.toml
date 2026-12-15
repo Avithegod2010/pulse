@@ -1,0 +1,25 @@
+# Pulse live adapter — Cloudflare Worker (prepared, NOT deployed).
+# Deploy only after explicit approval. Free plan compatible: Workers + static assets.
+name = "pulse"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# Static SPA built by Vite into ../dist
+[assets]
+directory = "../dist"
+binding = "ASSETS"
+html_handling = "auto-trailing-slash"
+not_found_handling = "single-page-application"
+
+[vars]
+# Number of complete UTC days requested from Cloudflare analytics (1-7).
+PULSE_WINDOW_DAYS = "7"
+# Build minutes limit status cannot be derived from analytics rows. Set this to
+# "true" or "false" only from a verified billing/build source; leave empty to
+# omit it (the adapter then reports the build status as unverified).
+PULSE_BUILD_LIMIT_REACHED = ""
+
+# Secrets — never put these in [vars], wrangler.toml, the client bundle or git:
+#   wrangler secret put CLOUDFLARE_API_TOKEN
+#   wrangler secret put CLOUDFLARE_ACCOUNT_ID

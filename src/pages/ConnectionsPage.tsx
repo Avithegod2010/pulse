@@ -1,0 +1,525 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  CheckCircle2,
+  CircleAlert,
+  CircleDot,
+  CircleX,
+  Clock,
+  Download,
+  FileJson,
+  FlaskConical,
+  HardDrive,
+  Info,
+  KeyRound,
+  Monitor,
+  Moon,
+  Plug,
+  RotateCcw,
+  ShieldCheck,
+  Sun,
+  Trash2,
+  Upload,
+  RefreshCw,
+} from 'lucide-react';
+import { useApp } from '../state/AppContext';
+import { ConfirmDialog } from '../components/ui/Modal';
+import { ProviderGlyph } from '../components/icons/Glyphs';
+import { Badge, Button, Segmented, cx } from '../components/ui/Ui';
+import { probeLiveAdapter, type LiveProbeResult } from '../lib/providers/cloudflareWorkerProvider';
+import { fmtDayFull, fmtIstDateTime, fmtIstShort, fmtUtcDateTime, pluralize } from '../lib/format';
+import type { CoverageState, ThemePref } from '../lib/types';
+import type { Route } from '../router';
+
+type ConnectionsRoute = Extract<Route, { name: 'connections' }>;
+
+function coverageBadge(state: CoverageState): { label: string; tone: 'success' | 'warning' | 'muted' | 'info' } {
+  switch (state) {
+    case 'covered':
+      return { label: 'Covered', tone: 'success' };
+    case 'simulated':
+      return { label: 'Simulated', tone: 'warning' };
+    case 'partial':
+      return { label: 'Partial', tone: 'warning' };
+    default:
+      return { label: 'Missing', tone: 'muted' };
+  }
+}
+
+function CoverageIcon({ state }: { state: CoverageState }) {
+  if (state === 'covered') return <CheckCircle2 size={18} aria-hidden="true" className="cov-ok" />;
+  if (state === 'simulated') return <FlaskConical size={18} aria-hidden="true" className="cov-warn" />;
+  if (state === 'partial') return <CircleDot size={18} aria-hidden="true" className="cov-warn" />;
+  return <CircleX size={18} aria-hidden="true" className="cov-miss" />;
+}
+
+export function ConnectionsPage({ route }: { route: ConnectionsRoute }) {
+  const app = useApp();
+  const {
+    model,
+    meta,
+    source,
+    dataMode,
+    themePref,
+    setThemePref,
+    importError,
+    dismissImportError,
+    importSnapshotFile,
+    exportSnapshot,
+    resetToDemo,
+    notes,
+    favorites,
+    acks,
+    checks,
+    savedViews,
+    clearLocalUserData,
+    sidebarCollapsed,
+    toggleSidebar,
+    isMobile,
+    pushToast,
+  } = app;
+
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [confirmDemo, setConfirmDemo] = useState(false);
+  const [confirmLocal, setConfirmLocal] = useState(false);
+  const [probe, setProbe] = useState<{ checking: boolean; result: LiveProbeResult | null }>({ checking: false, result: null });
+  const [dragging, setDragging] = useState(false);
+
+  useEffect(() => {
+    if (!route.section) return;
+    const id = route.section === 'providers' ? 'providers' : route.section === 'data' ? 'data-source' : 'coverage';
+    const t = window.setTimeout(() => {
+      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 80);
+    return () => window.clearTimeout(t);
+  }, [route.section]);
+
+  const localCounts = useMemo(
+    () => ({
+      notes: Object.keys(notes).length,
+      favorites: favorites.length,
+      acks: Object.keys(acks).length,
+      checklists: Object.values(checks).filter((arr) => arr.some(Boolean)).length,
+      views: savedViews.length,
+    }),
+    [notes, favorites, acks, checks, savedViews],
+  );
+
+  const handleFile = async (file: File | null | undefined) => {
+    if (!file) return;
+    const ok = await importSnapshotFile(file);
+    if (ok) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    if (fileRef.current) fileRef.current.value = '';
+  };
+
+  const runProbe = async () => {
+    setProbe({ checking: true, result: null });
+    const result = await probeLiveAdapter();
+    setProbe({ checking: false, result });
+  };
+
+  const syncLabel = source.lastSyncAt ? fmtIstDateTime(source.lastSyncAt) : 'No successful sync yet';
+
+  return (
+    <div className="page conn-page">
+      <div className="page-head">
+        <div className="page-head-main">
+          <h1 className="page-title">Connections &amp; settings</h1>
+          <p className="page-sub">Data sources, permissions, import/export and local preferences.</p>
+        </div>
+        <div className="page-head-actions">
+          <span className={cx('data-source-chip', dataMode === 'demo' ? 'is-demo' : dataMode === 'snapshot' ? 'is-snapshot' : '')}>
+            <span className={cx('state-dot', dataMode === 'demo' ? 'tone-zero' : 'tone-warn')} aria-hidden="true" />
+            {source.label}
+          </span>
+        </div>
+      </div>
+
+      {/* ------------------------------ Data source --------------------------- */}
+      <section className="card card-pad conn-card" id="data-source" aria-labelledby="conn-source-title">
+        <div className="conn-card-head">
+          <div>
+            <h2 id="conn-source-title" className="section-title">
+              Data source
+            </h2>
+            <p className="section-sub">{source.description}</p>
+          </div>
+          <Badge tone={dataMode === 'demo' ? 'accent' : dataMode === 'snapshot' ? 'info' : 'success'}>{dataMode === 'demo' ? 'Demo data' : dataMode === 'snapshot' ? 'Imported snapshot' : 'Live'}</Badge>
+        </div>
+
+        <dl className="conn-dl">
+          <div>
+            <dt>Source mode</dt>
+            <dd>{dataMode === 'demo' ? 'Built-in synthetic dataset · offline' : dataMode === 'snapshot' ? 'Manual snapshot adapter · saved in this browser' : 'Server-side Cloudflare adapter'}</dd>
+          </div>
+          <div>
+            <dt>Observation window (UTC)</dt>
+            <dd>
+              {fmtDayFull(model.window.startDate)} – {fmtDayFull(model.window.endDate)} · {model.window.days.length} {pluralize(model.window.days.length, 'day')}
+              <span className="conn-dd-sub">{fmtUtcDateTime(model.window.startIso)} → {fmtUtcDateTime(model.window.endIso)}</span>
+            </dd>
+          </div>
+          <div>
+            <dt>Last successful sync</dt>
+            <dd>
+              {syncLabel}
+              {source.lastSyncAt && <span className="conn-dd-sub">{fmtUtcDateTime(source.lastSyncAt)} · {dataMode === 'demo' ? 'demo snapshot timestamp' : 'imported locally'}</span>}
+            </dd>
+          </div>
+          {dataMode === 'snapshot' && (
+            <div>
+              <dt>Imported file</dt>
+              <dd>
+                <span className="mono">{source.fileName ?? 'snapshot.json'}</span>
+                {source.importedAt && <span className="conn-dd-sub">Imported {fmtIstDateTime(source.importedAt)} · saved in this browser · removed by Reset to demo or Reset all local data</span>}
+              </dd>
+            </div>
+          )}
+          <div>
+            <dt>Plan &amp; billing</dt>
+            <dd>
+              {meta ? meta.limits.planName : 'Not provided'}
+              <span className="conn-dd-sub">Billing and subscription details are not read from any provider.</span>
+            </dd>
+          </div>
+          <div>
+            <dt>Freshness</dt>
+            <dd>
+              {source.stale ? (
+                <span className="conn-stale">Stale — {source.staleReason}</span>
+              ) : dataMode === 'demo' ? (
+                'Demo window is fixed and clearly labelled; not treated as live.'
+              ) : (
+                'Within 7 days of the window end (not stale).'
+              )}
+            </dd>
+          </div>
+        </dl>
+
+        {/* import / export / reset */}
+        <div
+          className={cx('conn-io', dragging && 'is-dragging')}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragging(false);
+            const file = e.dataTransfer.files?.[0];
+            if (file) void handleFile(file);
+          }}
+        >
+          <input
+            ref={fileRef}
+            id="snapshot-file-input"
+            className="sr-only"
+            type="file"
+            accept=".json,application/json"
+            aria-label="Choose a Pulse snapshot JSON file to import"
+            onChange={(e) => void handleFile(e.target.files?.[0])}
+          />
+          <div className="conn-io-text">
+            <div className="conn-io-title">
+              <FileJson size={18} aria-hidden="true" />
+              Import &amp; export snapshots
+            </div>
+            <p>
+              Imports accept Pulse JSON shaped as <span className="mono">{'{start,end,scripts,build,w,k,errors}'}</span>. Invalid files are rejected with a path-addressed reason and your current data is kept. Valid imports are saved in this browser only, so they survive reloads; nothing leaves this device.
+            </p>
+          </div>
+          <div className="conn-io-actions">
+            <Button variant="primary" icon={<Upload size={16} aria-hidden="true" />} onClick={() => fileRef.current?.click()}>
+              Import snapshot…
+            </Button>
+            <Button variant="secondary" icon={<Download size={16} aria-hidden="true" />} onClick={exportSnapshot}>
+              Export snapshot
+            </Button>
+            {dataMode !== 'demo' && (
+              <Button variant="secondary" icon={<RotateCcw size={16} aria-hidden="true" />} onClick={() => setConfirmDemo(true)}>
+                Reset to demo
+              </Button>
+            )}
+          </div>
+          <p className="conn-drop-hint">Tip: you can also drop a <span className="mono">.json</span> snapshot file anywhere on this panel.</p>
+        </div>
+
+        {importError && (
+          <div className="conn-import-error" role="alert">
+            <div className="conn-import-error-head">
+              <span className="conn-import-error-title">
+                <CircleAlert size={18} aria-hidden="true" />
+                {importError.message}
+              </span>
+              <button type="button" className="icon-btn" aria-label="Dismiss import error" onClick={dismissImportError}>
+                <CircleX size={17} aria-hidden="true" />
+              </button>
+            </div>
+            <p className="conn-import-error-file">
+              File: <span className="mono">{importError.fileName}</span> · your current data is unchanged.
+            </p>
+            {importError.details.length > 0 && (
+              <ul className="conn-import-error-list">
+                {importError.details.slice(0, 8).map((d, i) => (
+                  <li key={i} className="mono">
+                    {d}
+                  </li>
+                ))}
+                {importError.details.length > 8 && <li>…and {importError.details.length - 8} more issue(s).</li>}
+              </ul>
+            )}
+          </div>
+        )}
+      </section>
+
+      {/* --------------------------- Coverage & gaps -------------------------- */}
+      <section className="card card-pad conn-card" id="coverage" aria-labelledby="conn-coverage-title">
+        <div className="conn-card-head">
+          <div>
+            <h2 id="conn-coverage-title" className="section-title">
+              Read coverage &amp; permission gaps
+            </h2>
+            <p className="section-sub">What this source can and cannot tell you. Missing data is shown as missing — never filled in.</p>
+          </div>
+        </div>
+
+        <ul className="cov-grid">
+          {source.coverage.map((c) => {
+            const b = coverageBadge(c.state);
+            return (
+              <li key={c.id} className="cov-item">
+                <span className="cov-icon">
+                  <CoverageIcon state={c.state} />
+                </span>
+                <span className="cov-text">
+                  <span className="cov-top">
+                    <span className="cov-label">{c.label}</span>
+                    <Badge tone={b.tone}>{b.label}</Badge>
+                  </span>
+                  <span className="cov-detail">{c.detail}</span>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+
+        <div className="conn-gaps">
+          <h3 className="conn-subtitle">Permission gaps</h3>
+          <ul className="gap-list">
+            {source.gaps.map((g) => (
+              <li key={g.id} className={cx('gap-item', `gap-${g.severity}`)}>
+                <span className="gap-icon" aria-hidden="true">
+                  {g.severity === 'warning' ? <KeyRound size={18} /> : <Info size={18} />}
+                </span>
+                <span className="gap-text">
+                  <span className="gap-title">{g.title}</span>
+                  <span className="gap-detail">{g.detail}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      {/* ------------------------------- Providers ---------------------------- */}
+      <section className="card card-pad conn-card" id="providers" aria-labelledby="conn-providers-title">
+        <div className="conn-card-head">
+          <div>
+            <h2 id="conn-providers-title" className="section-title">
+              Providers &amp; adapters
+            </h2>
+            <p className="section-sub">Cloudflare reads stay behind a server-side adapter. Optional providers remain disconnected until real data exists.</p>
+          </div>
+        </div>
+
+        <div className="live-adapter">
+          <div className="live-header">
+            <span className="live-icon" aria-hidden="true">
+              <ShieldCheck size={22} />
+            </span>
+            <div className="live-titles">
+              <h3 className="conn-subtitle live-title">Cloudflare live adapter</h3>
+              <p className="live-sub">Read-only analytics via a Cloudflare Worker that keeps the API token as a server-side secret.</p>
+            </div>
+            <Badge tone="muted">Not connected in this local build</Badge>
+          </div>
+          <ol className="live-steps">
+            <li>
+              <strong>Create a read-only API token.</strong> Grant Account Analytics: Read (GraphQL <span className="mono">workersInvocationsAdaptive</span> and <span className="mono">kvOperationsAdaptiveGroups</span>) plus read scopes for any REST endpoints you enable. Billing needs a separate verified source.
+            </li>
+            <li>
+              <strong>Deploy the server adapter</strong> from <span className="mono">worker/</span> in this repository (<span className="mono">wrangler deploy</span>) and store the token with <span className="mono">wrangler secret put CLOUDFLARE_API_TOKEN</span>.
+            </li>
+            <li>
+              <strong>Serve the built app from the same Worker.</strong> The browser only calls same-origin <span className="mono">GET /api/snapshot</span>; the token never enters the bundle, browser storage, logs or exports.
+            </li>
+            <li>
+              <strong>No polling by default.</strong> Live reads run only when you trigger a sync, keeping costs predictable.
+            </li>
+          </ol>
+          <div className="live-actions">
+            <Button variant="secondary" icon={<RefreshCw size={16} aria-hidden="true" />} onClick={() => void runProbe()} disabled={probe.checking}>
+              {probe.checking ? 'Checking /api/snapshot…' : 'Check local adapter'}
+            </Button>
+            <span className="live-actions-note">Runs a real same-origin request to <span className="mono">/api/snapshot</span> with a 4 second timeout. No credentials are sent.</span>
+          </div>
+          {probe.result && (
+            <div className={cx('notice', probe.result.reachable ? 'notice-info' : 'notice-warning live-probe-result')} role="status">
+              <span className="notice-icon">{probe.result.reachable ? <Info size={16} aria-hidden="true" /> : <Plug size={16} aria-hidden="true" />}</span>
+              <span>
+                <strong>{probe.result.reachable ? 'Adapter responded' : 'Adapter not available'}.</strong> {probe.result.message}
+              </span>
+            </div>
+          )}
+        </div>
+
+        <div className="opt-providers">
+          <h3 className="conn-subtitle">Optional providers</h3>
+          <ul className="opt-list">
+            {model.externalProviders.map((p) => (
+              <li key={p.id} className="opt-item">
+                <span className={`ext-icon ext-icon-${p.id}`} aria-hidden="true">
+                  <ProviderGlyph id={p.id} size={22} />
+                </span>
+                <div className="opt-body">
+                  <div className="opt-head">
+                    <span className="opt-name">{p.name}</span>
+                    <Badge tone="muted">Disconnected</Badge>
+                  </div>
+                  <p className="opt-desc">{p.description}</p>
+                  <div className="chip-row opt-meters">
+                    {p.meters.map((m) => (
+                      <span key={m.name} className="opt-meter">
+                        {m.name} <span className="opt-meter-unit">({m.unit})</span>
+                      </span>
+                    ))}
+                  </div>
+                  <details className="opt-details">
+                    <summary>Setup guidance</summary>
+                    <p>{p.setup}</p>
+                  </details>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      {/* -------------------------- Appearance + local data ------------------- */}
+      <div className="conn-two-col">
+        <section className="card card-pad conn-card" aria-labelledby="conn-theme-title">
+          <h2 id="conn-theme-title" className="section-title">
+            Appearance
+          </h2>
+          <p className="section-sub">Dark is the primary Pulse direction; light uses warm white with a deeper orange. Saved on this device.</p>
+          <div className="conn-theme-row">
+            <span className="conn-field-label">Theme preference</span>
+            <Segmented<ThemePref>
+              ariaLabel="Theme preference"
+              value={themePref}
+              onChange={(v) => {
+                setThemePref(v);
+                pushToast(`Theme set to ${v}`, 'info');
+              }}
+              options={[
+                { value: 'light', label: 'Light', icon: <Sun size={15} aria-hidden="true" /> },
+                { value: 'dark', label: 'Dark', icon: <Moon size={15} aria-hidden="true" /> },
+                { value: 'system', label: 'System', icon: <Monitor size={15} aria-hidden="true" /> },
+              ]}
+            />
+          </div>
+          {!isMobile && (
+            <div className="conn-theme-row">
+              <span className="conn-field-label">Navigation sidebar</span>
+              <Button variant="secondary" size="sm" onClick={toggleSidebar}>
+                {sidebarCollapsed ? 'Expand labels' : 'Collapse to rail'}
+              </Button>
+            </div>
+          )}
+          <p className="conn-hint">On tablets the sidebar always collapses to the 76 px rail. On phones navigation moves to the bottom bar and the menu sheet.</p>
+        </section>
+
+        <section className="card card-pad conn-card" aria-labelledby="conn-local-title">
+          <h2 id="conn-local-title" className="section-title">
+            Local data &amp; privacy
+          </h2>
+          <p className="section-sub">Pulse runs locally. Nothing is uploaded, polled or written to Cloudflare.</p>
+          <ul className="local-stats">
+            <li>
+              <span className="local-stat-value">{localCounts.notes}</span>
+              <span className="local-stat-label">{pluralize(localCounts.notes, 'note')}</span>
+            </li>
+            <li>
+              <span className="local-stat-value">{localCounts.favorites}</span>
+              <span className="local-stat-label">{pluralize(localCounts.favorites, 'favorite')}</span>
+            </li>
+            <li>
+              <span className="local-stat-value">{localCounts.acks}</span>
+              <span className="local-stat-label">local {pluralize(localCounts.acks, 'ack')}</span>
+            </li>
+            <li>
+              <span className="local-stat-value">{localCounts.views}</span>
+              <span className="local-stat-label">saved {pluralize(localCounts.views, 'view')}</span>
+            </li>
+          </ul>
+          <ul className="local-notes">
+            <li>
+              <HardDrive size={15} aria-hidden="true" />
+              The last imported snapshot is saved in this browser only and restored when you reload. Reset to demo removes it.
+            </li>
+            <li>
+              <ShieldCheck size={15} aria-hidden="true" />
+              Notes, favorites, checklists, acknowledgments, filters, saved views, range, theme and the imported snapshot are stored under <span className="mono">pulse.v1.*</span> in this browser only.
+            </li>
+            <li>
+              <Clock size={15} aria-hidden="true" />
+              No analytics, no telemetry, no background polling and no remote writes.
+            </li>
+          </ul>
+          <div className="local-actions">
+            <Button variant="secondary" icon={<Trash2 size={16} aria-hidden="true" />} onClick={() => setConfirmLocal(true)}>
+              Reset all local data
+            </Button>
+          </div>
+        </section>
+      </div>
+
+      <p className="conn-foot">Pulse · local-first developer workspace · {source.mode === 'demo' ? 'demo snapshot' : source.mode === 'snapshot' ? 'imported snapshot' : 'live adapter'} · window {fmtIstShort(model.window.startIso)} – {fmtIstShort(model.window.endIso)} IST</p>
+
+      <ConfirmDialog
+        open={confirmDemo}
+        title="Reset to the demo dataset?"
+        description={
+          <>
+            This replaces the imported snapshot with the built-in synthetic demo data, removes the saved snapshot from this browser and resets the date range. Your local notes, favorites and saved views stay on this device.
+          </>
+        }
+        confirmLabel="Reset to demo"
+        tone="primary"
+        onCancel={() => setConfirmDemo(false)}
+        onConfirm={() => {
+          setConfirmDemo(false);
+          resetToDemo();
+        }}
+      />
+      <ConfirmDialog
+        open={confirmLocal}
+        title="Reset all local data?"
+        description={
+          <>
+            This clears every <span className="mono">pulse.v1.*</span> entry in this browser: notes ({localCounts.notes}), favorites ({localCounts.favorites}), checklists and local acknowledgments, saved views, filters, date range, theme, sidebar preference and any imported snapshot (the app returns to the built-in demo data). This cannot be undone.
+          </>
+        }
+        confirmLabel="Reset local data"
+        tone="danger"
+        onCancel={() => setConfirmLocal(false)}
+        onConfirm={() => {
+          setConfirmLocal(false);
+          clearLocalUserData();
+        }}
+      />
+    </div>
+  );
+}
