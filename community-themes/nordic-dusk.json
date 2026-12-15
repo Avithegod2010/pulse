@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "name": "Nordic Dusk",
+  "base": "ocean",
+  "mode": "dark",
+  "surface": "#0B1220",
+  "accent": "#88C0D0"
+}

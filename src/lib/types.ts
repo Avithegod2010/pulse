@@ -59,7 +59,7 @@ export interface SnapshotParseResult {
 /* -------------------------------------------------------------------------- */
 
 export type ThemeId = 'dark' | 'light' | 'ocean' | 'forest' | 'ember' | 'plum' | 'sand' | 'paper';
-export type ThemePref = ThemeId | 'system';
+export type ThemePref = ThemeId | 'system' | `custom:${string}`;
 export type ResolvedTheme = 'dark' | 'light';
 export type DataMode = 'demo' | 'snapshot' | 'live';
 export type ResourceType = 'worker' | 'kv' | 'd1';

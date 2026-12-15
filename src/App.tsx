@@ -10,7 +10,9 @@ import { UsagePage } from './pages/UsagePage';
 import { IncidentsPage } from './pages/IncidentsPage';
 import { ConnectionsPage } from './pages/ConnectionsPage';
 import { HelpPage } from './pages/HelpPage';
+import { AlertsPage } from './pages/AlertsPage';
 import { WelcomeTour } from './components/WelcomeTour';
+import { AppRuntime } from './components/AppRuntime';
 import { EmptyState } from './components/ui/Ui';
 
 const TITLES: Record<string, string> = {
@@ -21,6 +23,7 @@ const TITLES: Record<string, string> = {
   usage: 'Usage & limits',
   incidents: 'Incidents',
   connections: 'Connections & settings',
+  alerts: 'Smart alerts',
   help: 'Help & guide',
   notFound: 'Not found',
 };
@@ -61,6 +64,9 @@ function RoutedApp() {
     case 'connections':
       page = <ConnectionsPage route={route} />;
       break;
+    case 'alerts':
+      page = <AlertsPage />;
+      break;
     case 'help':
       page = <HelpPage />;
       break;
@@ -88,6 +94,7 @@ function RoutedApp() {
     <>
       <AppShell route={route}>{page}</AppShell>
       <WelcomeTour />
+      <AppRuntime />
     </>
   );
 }

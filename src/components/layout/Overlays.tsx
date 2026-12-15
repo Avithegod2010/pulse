@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ArrowRight,
   Bell,
+  BellRing,
   BookOpen,
   ChartColumn,
   CircleAlert,
@@ -392,6 +393,14 @@ export function MoreSheet() {
             <span className="sheet-link-text">
               <span className="sheet-link-title">Connections &amp; settings</span>
               <span className="sheet-link-sub">Data source, import/export, theme</span>
+            </span>
+            <ArrowRight size={16} aria-hidden="true" />
+          </a>
+          <a href="#/alerts" className="sheet-link" onClick={(e) => { e.preventDefault(); go('#/alerts'); }}>
+            <span className="sheet-link-icon"><BellRing size={19} aria-hidden="true" /></span>
+            <span className="sheet-link-text">
+              <span className="sheet-link-title">Smart alerts</span>
+              <span className="sheet-link-sub">Thresholds, quiet hours, test alert</span>
             </span>
             <ArrowRight size={16} aria-hidden="true" />
           </a>

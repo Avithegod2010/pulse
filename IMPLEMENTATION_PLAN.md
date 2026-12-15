@@ -64,9 +64,9 @@ separate verified source.
 
 ### Phase 5 — Verification
 - [x] `npm run typecheck` (app + worker adapter) clean
-- [x] `npm run test` — 51/51 passing
+- [x] `npm run test` — 64/64 passing
 - [x] `npm run build` — production build succeeds
-- [x] `npm run e2e` — 183/183 checks pass on dev server, 0 console errors
+- [x] `npm run e2e` — 236/236 checks pass on dev server, 0 console errors
 - [x] Same E2E suite against `npm run preview` (production build)
 - [x] Screenshot comparison against references; discrepancies fixed (chart label clipping,
       tooltip placement, phone composition, toolbar wrapping, caption clipping, table alignment)
@@ -112,6 +112,30 @@ separate verified source.
       incident sheets via the shared Modal.
 - [x] Tests: 51 unit tests, 183 E2E checks (theme gallery, palette, persistence, sheet swipe).
 - [x] Android sync + updated APK signed with the stable `pulse-debug` profile (in-place update).
+
+### Phase 9 — Community features & native extras (added 2026-12-15)
+- [x] #2 Custom theme studio: create/edit/delete up to 12 themes from any preset with Dark/Light,
+      six surface tones + colour picker and accent swatches + picker; live preview; palette
+      computed in JS with contrast correction; export/import theme JSON; community-themes/
+      examples + format doc; custom swatches in profile menu and phone sheet.
+- [x] #3 Android home-screen widget (PulseWidgetProvider + layout/drawables) fed by a JS bridge
+      (workspace, open-alert count, top alert, top two usage meters, updated time, refresh/open);
+      share-to-import for JSON/text via ACTION_SEND queued in MainActivity and validated by the
+      same import path; widget/share are no-ops on the web.
+- [x] #5 Interactive chart day selection (pointer + keyboard) with pinned day-detail panel;
+      Compare periods panel with two selectable ranges, mini charts and directional delta table.
+- [x] #6 Smart alerts page: 80% warning / 95% critical thresholds, incident alerts, in-app cue,
+      device-notification preference, Android POST_NOTIFICATIONS flow and test alert, quiet hours
+      (overnight-safe) with per-project muting; reduce-motion switch applied via root data attr;
+      labelled feedback test cues in Settings.
+- [x] #7 Named snapshot library v2: up to 20 snapshots, captured-at timeline in Settings and
+      header switcher, Use/Rename/Delete, legacy v1 migration, Reset-to-demo keeps library.
+- [x] #8 Forecast cards on Usage detail and mobile meter sheet: linear daily projection + limit
+      date, month-end projection for Builds, honest unavailable/no-usage states.
+- [x] #9 Reports: workspace and project Markdown summaries + CSV exports from Overview and
+      project detail headers.
+- [x] #4 skipped per user decision (no GitHub push/tag/release, CI templates or release keys).
+- [x] Tests: 64 unit tests, 236 E2E checks; Android sync + updated APK built with stable debug key.
 
 ## Deliberate, documented deviations from mockups
 - Demo values are internally consistent rather than copied from illustrations (93,630 requests;

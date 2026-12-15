@@ -25,6 +25,7 @@ import { navigate, routeKey, type Route } from '../../router';
 import { PulseMark, WorkspaceCloud } from '../icons/Glyphs';
 import { Kbd, TipButton, cx } from '../ui/Ui';
 import { ThemePicker } from '../ThemePicker';
+import { SnapshotSwitcher } from '../SnapshotSwitcher';
 import { formatRangeLabel } from './formatHelpers';
 import { CommandPalette, MobileNotificationsPanel, MoreSheet, NotificationsAnchor, Toasts } from './Overlays';
 import type { WorkspaceModel } from '../../lib/derive';
@@ -169,6 +170,19 @@ function ProfileMenu({ collapsed }: { collapsed: boolean }) {
             }}
           >
             Connections &amp; settings
+            <ArrowRight size={14} aria-hidden="true" />
+          </a>
+          <a
+            href="#/alerts"
+            className="popover-link"
+            role="menuitem"
+            onClick={(e) => {
+              e.preventDefault();
+              setOpen(false);
+              navigate('#/alerts');
+            }}
+          >
+            Smart alerts
             <ArrowRight size={14} aria-hidden="true" />
           </a>
           <a
@@ -336,6 +350,7 @@ function Topbar({ route, collapsed }: { route: Route; collapsed: boolean }) {
       </div>
 
       <div className="topbar-right">
+        <SnapshotSwitcher />
         {fieldSearch ? (
           <button type="button" className="search-trigger" onClick={() => setPaletteOpen(true)} aria-label="Search resources, pages and actions">
             <Search size={18} aria-hidden="true" />
@@ -377,7 +392,7 @@ function Topbar({ route, collapsed }: { route: Route; collapsed: boolean }) {
 /* -------------------------------------------------------------------------- */
 
 function MobileHeader({ route }: { route: Route }) {
-  const { setPaletteOpen, setMoreOpen, notificationsOpen, setNotificationsOpen, model } = useApp();
+  const { setPaletteOpen, setMoreOpen, notificationsOpen, setNotificationsOpen, model, snapshots } = useApp();
   const isProject = route.name === 'project';
   const project = isProject ? model.projects.find((p) => p.id === route.id) : null;
   return (
@@ -391,10 +406,13 @@ function MobileHeader({ route }: { route: Route }) {
             <span className="mobile-back-label">{project?.name ?? 'Projects'}</span>
           </>
         ) : (
-          <a href="#/" className="mobile-brand" aria-label="Pulse home">
-            <PulseMark size={34} />
-            <span>Pulse</span>
-          </a>
+          <>
+            <a href="#/" className="mobile-brand" aria-label="Pulse home">
+              <PulseMark size={34} />
+              <span>Pulse</span>
+            </a>
+            {snapshots.length > 0 && <SnapshotSwitcher compact />}
+          </>
         )}
       </div>
       <div className="mobile-header-right">

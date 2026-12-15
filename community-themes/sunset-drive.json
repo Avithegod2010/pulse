@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "name": "Sunset Drive",
+  "base": "plum",
+  "mode": "dark",
+  "surface": "#170F1C",
+  "accent": "#FF6B4A"
+}

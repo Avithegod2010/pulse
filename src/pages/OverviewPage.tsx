@@ -1,8 +1,9 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowDownUp,
   ArrowRight,
   CalendarClock,
+  GitCompareArrows,
   CheckCircle2,
   ChevronRight,
   CircleCheck,
@@ -10,8 +11,10 @@ import {
   Download,
   KeyRound,
   Layers,
+  Rocket,
   ShieldAlert,
   TriangleAlert,
+  X,
 } from 'lucide-react';
 import { useApp } from '../state/AppContext';
 import { RangeMenu } from '../components/RangeMenu';
@@ -24,24 +27,76 @@ import { HealthPill, MeterBar, cx, meterTone } from '../components/ui/Ui';
 import { navigate, projectHref, usageHref } from '../router';
 import {
   fmtCompact,
+  fmtDayFull,
   fmtGB,
   fmtInt,
   fmtIstShort,
   fmtIstTime,
   fmtIstWeekdayLong,
   fmtPercent,
+  fmtPercent1,
   pluralize,
   utcDateOf,
 } from '../lib/format';
 import type { AlertView, MeterView, ProjectView } from '../lib/derive';
+import { deriveWorkspace, type RangeSelection } from '../lib/derive';
 import { copyToClipboard } from '../hooks/download';
+import { ReportMenu } from '../components/ReportMenu';
+
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+function shortDayLabel(d: string): string {
+  const [, m, day] = d.split('-');
+  return `${SHORT_MONTHS[Number(m) - 1]} ${Number(day)}`;
+}
+
+function defaultCompareRanges(windowDays: string[], range: RangeSelection): { a: RangeSelection; b: RangeSelection } {
+  const pick = (list: string[]) => {
+    const mid = Math.floor(list.length / 2);
+    return {
+      a: { startDate: list[0], endDate: list[mid - 1] },
+      b: { startDate: list[mid], endDate: list[list.length - 1] },
+    };
+  };
+  const inRange = windowDays.filter((d) => d >= range.startDate && d <= range.endDate);
+  if (inRange.length >= 4) return pick(inRange);
+  if (windowDays.length >= 4) return pick(windowDays);
+  return { a: { startDate: range.startDate, endDate: range.endDate }, b: { startDate: range.startDate, endDate: range.endDate } };
+}
+
+function normalizeRange(r: RangeSelection): RangeSelection {
+  return r.startDate <= r.endDate ? r : { startDate: r.endDate, endDate: r.startDate };
+}
 
 export function OverviewPage() {
   const app = useApp();
-  const { model, resolvedTheme, isMobile, range, exportSnapshot, dataMode, pushToast } = app;
+  const { model, resolvedTheme, isMobile, range, exportSnapshot, dataMode, pushToast, snapshot, meta, source } = app;
   const darkDesktop = resolvedTheme === 'dark' && !isMobile;
 
   const rangeDays = model.range.days;
+  const [selectedDay, setSelectedDay] = useState<string | null>(null);
+  const [compareOpen, setCompareOpen] = useState(false);
+  const [compareA, setCompareA] = useState<RangeSelection>({ startDate: range.startDate, endDate: range.endDate });
+  const [compareB, setCompareB] = useState<RangeSelection>({ startDate: range.startDate, endDate: range.endDate });
+
+  useEffect(() => {
+    setSelectedDay(null);
+  }, [model.range.startDate, model.range.endDate, snapshot.start, snapshot.end]);
+
+  const toggleCompare = () => {
+    if (!compareOpen) {
+      const defaults = defaultCompareRanges(model.window.days, range);
+      setCompareA(defaults.a);
+      setCompareB(defaults.b);
+    }
+    setCompareOpen((v) => !v);
+  };
+
+  const compare = useMemo(() => {
+    if (!compareOpen) return null;
+    const a = deriveWorkspace({ snapshot, meta, source, range: normalizeRange(compareA) });
+    const b = deriveWorkspace({ snapshot, meta, source, range: normalizeRange(compareB) });
+    return { a, b };
+  }, [compareOpen, snapshot, meta, source, compareA, compareB]);
   const productionDeploys = useMemo(
     () =>
       model.deployments
@@ -86,6 +141,45 @@ export function OverviewPage() {
   const quotaMeters = model.meters.filter((m) => m.primary);
   const rangeIdleNote = model.range.isFullWindow ? 'window' : 'selected range';
 
+  const dayDetail = useMemo(() => {
+    if (!selectedDay) return null;
+    const idx = rangeDays.indexOf(selectedDay);
+    if (idx < 0) return null;
+    const requests = model.totals.rangeRequestsDaily[idx] ?? 0;
+    const errors = model.totals.rangeErrorsDaily[idx] ?? 0;
+    const projects = overviewProjects
+      .map((p) => ({ id: p.id, name: p.name, color: p.color, requests: p.daily[idx] ?? 0, errors: p.dailyErrors[idx] ?? 0 }))
+      .filter((p) => p.requests > 0 || p.errors > 0)
+      .sort((a, b) => b.requests - a.requests);
+    const deploy = productionDeploys.filter((d) => utcDateOf(d.deployedAt) === selectedDay).at(-1) ?? null;
+    return {
+      date: selectedDay,
+      requests,
+      errors,
+      errorRatePct: requests > 0 ? (errors / requests) * 100 : 0,
+      projects,
+      deploy,
+    };
+  }, [selectedDay, rangeDays, model.totals.rangeRequestsDaily, model.totals.rangeErrorsDaily, overviewProjects, productionDeploys]);
+
+  const comparePoints = (m: typeof model) =>
+    m.range.days.map((d, i) => ({
+      key: d,
+      label: shortDayLabel(d),
+      value: m.totals.rangeRequestsDaily[i] ?? 0,
+      errors: m.totals.rangeErrorsDaily[i] ?? 0,
+    }));
+
+  const compareMetrics = compare
+    ? [
+        { key: 'requests', label: 'Requests', a: compare.a.totals.requests, b: compare.b.totals.requests, fmt: (v: number) => fmtInt(v), change: (a: number, b: number) => (a === 0 ? (b === 0 ? '0%' : 'new') : (b - a >= 0 ? '+' : '') + fmtPercent(((b - a) / a) * 100)), polarity: 'neutral' as const },
+        { key: 'errors', label: 'Errors', a: compare.a.totals.errors, b: compare.b.totals.errors, fmt: (v: number) => fmtInt(v), change: (a: number, b: number) => (a === 0 ? (b === 0 ? '0%' : 'new') : (b - a >= 0 ? '+' : '') + fmtPercent(((b - a) / a) * 100)), polarity: 'bad-up' as const },
+        { key: 'error-rate', label: 'Error rate', a: compare.a.totals.errorRatePct, b: compare.b.totals.errorRatePct, fmt: (v: number) => fmtPercent1(v), change: (a: number, b: number) => (b - a >= 0 ? '+' : '') + (Math.round((b - a) * 100) / 100).toFixed(2) + ' pp', polarity: 'bad-up' as const },
+        { key: 'active', label: 'Active Workers (final day)', a: compare.a.totals.activeWorkers, b: compare.b.totals.activeWorkers, fmt: (v: number) => fmtInt(v), change: (a: number, b: number) => (b - a === 0 ? '0' : (b - a > 0 ? '+' : '') + fmtInt(b - a)), polarity: 'neutral' as const },
+        { key: 'kv', label: 'KV operations', a: compare.a.totals.kvOps, b: compare.b.totals.kvOps, fmt: (v: number) => fmtInt(v), change: (a: number, b: number) => (a === 0 ? (b === 0 ? '0%' : 'new') : (b - a >= 0 ? '+' : '') + fmtPercent(((b - a) / a) * 100)), polarity: 'neutral' as const },
+      ]
+    : [];
+
   return (
     <div className="page ov-page" data-layout={darkDesktop ? 'dark' : 'light'}>
       <div className="page-head ov-head">
@@ -93,6 +187,20 @@ export function OverviewPage() {
           <h1 className="page-title">{darkDesktop ? 'Dashboard' : 'Overview'}</h1>
           <div className="ov-head-actions">
             <RangeMenu />
+            <button
+              type="button"
+              className={cx('btn btn-secondary ov-icon-btn ov-compare-btn', compareOpen && 'is-active')}
+              onClick={toggleCompare}
+              aria-pressed={compareOpen}
+              aria-label="Compare two date ranges"
+              title="Compare two date ranges"
+            >
+              <span className="btn-icon">
+                <GitCompareArrows size={17} aria-hidden="true" />
+              </span>
+              <span className="btn-label">Compare</span>
+            </button>
+            <ReportMenu projectId={null} buttonClassName="ov-report-btn" ariaLabel="Export workspace report" tip="Export workspace report (Markdown or CSV)" />
             {!isMobile && resolvedTheme === 'light' && (
               <button type="button" className="btn btn-secondary" onClick={exportSnapshot}>
                 <span className="btn-icon">
@@ -120,6 +228,96 @@ export function OverviewPage() {
           <span className={cx('badge', model.source.stale ? 'badge-warning' : 'badge-info')}>{model.source.stale ? 'Stale' : 'Saved locally'}</span>
         )}
       </p>
+
+      {compare && (
+        <section className="card card-pad compare-card" aria-labelledby="compare-title">
+          <div className="compare-head">
+            <div>
+              <h2 id="compare-title" className="section-title compare-title">
+                <GitCompareArrows size={17} aria-hidden="true" />
+                Compare periods
+              </h2>
+              <p className="section-sub">Two ranges from this snapshot side by side. The change column shows Period B relative to Period A.</p>
+            </div>
+            <button type="button" className="icon-btn" aria-label="Close comparison" onClick={() => setCompareOpen(false)}>
+              <X size={18} aria-hidden="true" />
+            </button>
+          </div>
+          <div className="compare-grid">
+            {([
+              { key: 'a' as const, label: 'Period A', value: compareA, set: setCompareA, m: compare.a },
+              { key: 'b' as const, label: 'Period B', value: compareB, set: setCompareB, m: compare.b },
+            ]).map((col) => (
+              <div key={col.key} className={cx('compare-col', 'compare-col-' + col.key)}>
+                <div className="compare-col-head">
+                  <span className="compare-tag">{col.label}</span>
+                  <span className="compare-range-label">{col.m.range.label} · {col.m.range.days.length} {pluralize(col.m.range.days.length, 'day')}</span>
+                </div>
+                <div className="compare-selects">
+                  <label className="compare-select-label">
+                    <span>From</span>
+                    <select
+                      className="compare-select"
+                      aria-label={col.label + ' start date'}
+                      value={normalizeRange(col.value).startDate}
+                      onChange={(ev) => col.set({ startDate: ev.target.value, endDate: normalizeRange(col.value).endDate })}
+                    >
+                      {model.window.days.map((d) => (
+                        <option key={d} value={d}>{fmtDayFull(d)}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="compare-select-label">
+                    <span>To</span>
+                    <select
+                      className="compare-select"
+                      aria-label={col.label + ' end date'}
+                      value={normalizeRange(col.value).endDate}
+                      onChange={(ev) => col.set({ startDate: normalizeRange(col.value).startDate, endDate: ev.target.value })}
+                    >
+                      {model.window.days.map((d) => (
+                        <option key={d} value={d}>{fmtDayFull(d)}</option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                <div className="compare-stats">
+                  <div><span>Requests</span><strong>{fmtInt(col.m.totals.requests)}</strong></div>
+                  <div><span>Errors</span><strong className={cx(col.m.totals.errors > 0 && 'text-danger-strong')}>{fmtInt(col.m.totals.errors)}</strong></div>
+                  <div><span>Error rate</span><strong>{fmtPercent1(col.m.totals.errorRatePct)}</strong></div>
+                  <div><span>Active Workers</span><strong>{fmtInt(col.m.totals.activeWorkers)}</strong></div>
+                  <div><span>KV operations</span><strong>{fmtInt(col.m.totals.kvOps)}</strong></div>
+                </div>
+                <AreaChart points={comparePoints(col.m)} height={132} compact defaultActive="none" ariaLabel={col.label + ' requests, ' + col.m.range.label} />
+              </div>
+            ))}
+          </div>
+          <div className="compare-delta-list" role="table" aria-label="Change from period A to period B">
+            <div className="compare-delta-row compare-delta-head" role="row">
+              <span role="columnheader">Metric</span>
+              <span role="columnheader">Period A</span>
+              <span role="columnheader">Period B</span>
+              <span role="columnheader">Change (B vs A)</span>
+            </div>
+            {compareMetrics.map((metric) => {
+              const diff = metric.b - metric.a;
+              const dir = diff === 0 ? 'flat' : diff > 0 ? 'up' : 'down';
+              const tone = dir === 'flat' ? 'flat' : metric.polarity === 'bad-up' ? (dir === 'up' ? 'bad' : 'good') : 'neutral';
+              return (
+                <div key={metric.key} className="compare-delta-row" role="row">
+                  <span role="cell" className="compare-delta-label">{metric.label}</span>
+                  <span role="cell">{metric.fmt(metric.a)}</span>
+                  <span role="cell">{metric.fmt(metric.b)}</span>
+                  <span role="cell" className={cx('compare-delta-change', 'is-' + tone)}>
+                    {dir === 'up' ? '▲ ' : dir === 'down' ? '▼ ' : '• '}
+                    {metric.change(metric.a, metric.b)}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* ------------------------------ Dark desktop ------------------------- */}
       {darkDesktop && (
@@ -204,7 +402,45 @@ export function OverviewPage() {
             ariaLabel={`Requests per day, ${model.range.label}`}
             compact={isMobile}
             defaultActive={darkDesktop ? 'peak' : 'none'}
+            selectedKey={selectedDay}
+            onSelect={(key) => setSelectedDay((prev) => (prev === key ? null : key))}
           />
+          <p className="ov-chart-hint">{isMobile ? 'Tap a point to pin that day' : 'Click a point to see that day’s projects and errors'}</p>
+          {dayDetail && (
+            <div className="ov-day-detail" role="region" aria-label={`Details for ${fmtDayFull(dayDetail.date)}`}>
+              <div className="ov-day-head">
+                <div>
+                  <div className="ov-day-title">{fmtDayFull(dayDetail.date)}</div>
+                  <div className="ov-day-sub">
+                    {fmtInt(dayDetail.requests)} requests · {fmtInt(dayDetail.errors)} errors · {fmtPercent1(dayDetail.errorRatePct)} error rate
+                  </div>
+                </div>
+                <button type="button" className="link-btn ov-day-clear" onClick={() => setSelectedDay(null)}>
+                  Clear
+                </button>
+              </div>
+              {dayDetail.projects.length > 0 ? (
+                <div className="ov-day-projects">
+                  {dayDetail.projects.slice(0, 5).map((p) => (
+                    <div key={p.id} className="ov-day-project">
+                      <span className="ov-day-dot" style={{ background: p.color }} aria-hidden="true" />
+                      <span className="ov-day-name">{p.name}</span>
+                      <span className="ov-day-num">{fmtCompact(p.requests)} req</span>
+                      {p.errors > 0 && <span className="ov-day-err">{fmtInt(p.errors)} {pluralize(p.errors, 'error')}</span>}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="ov-day-none">No project activity recorded for this day.</p>
+              )}
+              {dayDetail.deploy && (
+                <p className="ov-day-deploy">
+                  <Rocket size={14} aria-hidden="true" />
+                  Deployed {dayDetail.deploy.workerName} · {dayDetail.deploy.version} at {fmtIstTime(dayDetail.deploy.deployedAt)} IST
+                </p>
+              )}
+            </div>
+          )}
         </section>
 
         {darkDesktop ? (

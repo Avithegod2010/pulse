@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Check,
   CheckCircle2,
   CircleAlert,
   CircleDot,
@@ -13,8 +14,11 @@ import {
   Info,
   KeyRound,
   BookOpen,
+  Pencil,
   PlayCircle,
+  Sparkles,
   Volume2,
+  X,
   Plug,
   RotateCcw,
   ShieldCheck,
@@ -29,7 +33,7 @@ import { Badge, Button, cx } from '../components/ui/Ui';
 import { ThemePicker } from '../components/ThemePicker';
 import { probeLiveAdapter, type LiveProbeResult } from '../lib/providers/cloudflareWorkerProvider';
 import { triggerFeedback } from '../lib/feedback';
-import { fmtDayFull, fmtIstDateTime, fmtIstShort, fmtUtcDateTime, pluralize } from '../lib/format';
+import { fmtDayFull, fmtIstDateTime, fmtIstShort, fmtRangeLabel, fmtUtcDateTime, pluralize, utcDateOf } from '../lib/format';
 import type { CoverageState } from '../lib/types';
 import type { Route } from '../router';
 
@@ -80,11 +84,25 @@ export function ConnectionsPage({ route }: { route: ConnectionsRoute }) {
     feedback,
     setFeedback,
     openTour,
+    snapshots,
+    activeSnapshotId,
+    activateSnapshot,
+    renameSnapshot,
+    deleteSnapshot,
+    reduceMotion,
+    setReduceMotion,
   } = app;
 
   const fileRef = useRef<HTMLInputElement>(null);
   const [confirmDemo, setConfirmDemo] = useState(false);
   const [confirmLocal, setConfirmLocal] = useState(false);
+  const [renameId, setRenameId] = useState<string | null>(null);
+  const [renameValue, setRenameValue] = useState('');
+  const [deleteSnapId, setDeleteSnapId] = useState<string | null>(null);
+  const orderedSnapshots = useMemo(
+    () => [...snapshots].sort((a, b) => Date.parse(b.importedAt) - Date.parse(a.importedAt)),
+    [snapshots],
+  );
 
   const updateFeedback = (patch: { sound?: boolean; haptics?: boolean }) => {
     setFeedback(patch);
@@ -284,6 +302,104 @@ export function ConnectionsPage({ route }: { route: ConnectionsRoute }) {
             )}
           </div>
         )}
+
+        {/* Snapshot library timeline */}
+        <div className="snap-library" id="snapshot-library">
+          <div className="snap-lib-head">
+            <div>
+              <h3 className="conn-subtitle">Snapshot library</h3>
+              <p className="snap-lib-sub">
+                Named snapshots captured in this browser. Switch between them any time from the header. {snapshots.length} of 20 saved.
+              </p>
+            </div>
+            <span className="count-pill">{snapshots.length}</span>
+          </div>
+          {orderedSnapshots.length === 0 ? (
+            <p className="snap-lib-empty">
+              No saved snapshots yet. Each valid import is kept here with its capture time and window, so you can jump back and forth without re-importing.
+            </p>
+          ) : (
+            <ol className="snap-timeline" aria-label="Saved snapshots timeline">
+              {orderedSnapshots.map((s) => {
+                const active = s.id === activeSnapshotId;
+                const editing = renameId === s.id;
+                return (
+                  <li key={s.id} className={cx('snap-item', active && 'is-active')}>
+                    <span className="snap-dot" aria-hidden="true" />
+                    <div className="snap-main">
+                      {editing ? (
+                        <form
+                          className="snap-rename"
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            renameSnapshot(s.id, renameValue);
+                            setRenameId(null);
+                          }}
+                        >
+                          <input
+                            className="input"
+                            value={renameValue}
+                            maxLength={40}
+                            aria-label={`New name for ${s.name}`}
+                            autoFocus
+                            onChange={(ev) => setRenameValue(ev.target.value)}
+                          />
+                          <button type="submit" className="snap-icon-btn is-accent" aria-label={`Save name for ${s.name}`} title="Save name">
+                            <Check size={15} aria-hidden="true" />
+                          </button>
+                          <button type="button" className="snap-icon-btn" aria-label="Cancel rename" title="Cancel" onClick={() => setRenameId(null)}>
+                            <X size={15} aria-hidden="true" />
+                          </button>
+                        </form>
+                      ) : (
+                        <>
+                          <div className="snap-row">
+                            <span className="snap-name">{s.name}</span>
+                            {active && <Badge tone="success">Active</Badge>}
+                          </div>
+                          <div className="snap-meta">
+                            Captured {fmtIstShort(s.importedAt)} IST · {fmtRangeLabel(utcDateOf(s.snapshot.start), utcDateOf(s.snapshot.end))} · {s.snapshot.scripts.length} scripts
+                            {s.fileName ? ` · ${s.fileName}` : ''}
+                          </div>
+                        </>
+                      )}
+                    </div>
+                    {!editing && (
+                      <div className="snap-actions">
+                        {!active && (
+                          <button type="button" className="btn btn-secondary btn-sm snap-use" onClick={() => activateSnapshot(s.id)}>
+                            Use
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="snap-icon-btn"
+                          aria-label={`Rename ${s.name}`}
+                          title="Rename snapshot"
+                          onClick={() => {
+                            setRenameId(s.id);
+                            setRenameValue(s.name);
+                          }}
+                        >
+                          <Pencil size={15} aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          className="snap-icon-btn is-danger"
+                          aria-label={`Delete ${s.name}`}
+                          title="Delete saved snapshot"
+                          onClick={() => setDeleteSnapId(s.id)}
+                        >
+                          <Trash2 size={15} aria-hidden="true" />
+                        </button>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+        </div>
       </section>
 
       {/* --------------------------- Coverage & gaps -------------------------- */}
@@ -467,6 +583,45 @@ export function ConnectionsPage({ route }: { route: ConnectionsRoute }) {
                 <span className="switch-thumb" aria-hidden="true" />
               </button>
             </div>
+            <div className="help-switch-row">
+              <span className="help-switch-icon" aria-hidden="true"><Sparkles size={19} /></span>
+              <span className="help-switch-text">
+                <span className="help-switch-label">Reduce motion</span>
+                <span className="help-switch-desc">Minimises animations and transitions across the app.</span>
+              </span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={reduceMotion}
+                aria-label="Reduce motion"
+                className={cx('switch', reduceMotion && 'is-on')}
+                onClick={() => {
+                  setReduceMotion(!reduceMotion);
+                  pushToast(!reduceMotion ? 'Reduced motion on' : 'Reduced motion off', 'info');
+                }}
+              >
+                <span className="switch-thumb" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+          <div className="feedback-tests" role="group" aria-label="Test feedback cues">
+            <span className="conn-field-label">Test cues</span>
+            <div className="feedback-test-buttons">
+              {(['tap', 'toggle', 'success', 'warning', 'error'] as const).map((cue) => (
+                <button
+                  key={cue}
+                  type="button"
+                  className="btn btn-secondary btn-sm feedback-test-btn"
+                  onClick={() => {
+                    triggerFeedback(cue);
+                    pushToast(`Feedback test: ${cue}`, 'info');
+                  }}
+                >
+                  {cue.charAt(0).toUpperCase() + cue.slice(1)}
+                </button>
+              ))}
+            </div>
+            <p className="conn-hint">Plays the selected cue with the current Sound and Touch feedback settings.</p>
           </div>
         </section>
 
@@ -512,11 +667,11 @@ export function ConnectionsPage({ route }: { route: ConnectionsRoute }) {
           <ul className="local-notes">
             <li>
               <HardDrive size={15} aria-hidden="true" />
-              The last imported snapshot is saved in this browser only and restored when you reload. Reset to demo removes it.
+              Saved snapshots, custom themes, notes, preferences and the imported snapshot library are stored in this browser only under <span className="mono">pulse.v1.*</span>; nothing is uploaded to a server.
             </li>
             <li>
               <ShieldCheck size={15} aria-hidden="true" />
-              Notes, favorites, checklists, acknowledgments, filters, saved views, range, theme and the imported snapshot are stored under <span className="mono">pulse.v1.*</span> in this browser only.
+              Notes, favorites, checklists, acknowledgments, filters, saved views, range, themes, alert settings and snapshots never leave this device.
             </li>
             <li>
               <Clock size={15} aria-hidden="true" />
@@ -538,7 +693,7 @@ export function ConnectionsPage({ route }: { route: ConnectionsRoute }) {
         title="Reset to the demo dataset?"
         description={
           <>
-            This replaces the imported snapshot with the built-in synthetic demo data, removes the saved snapshot from this browser and resets the date range. Your local notes, favorites and saved views stay on this device.
+            This switches to the built-in synthetic demo data and resets the date range. Your saved snapshots stay in the library so you can switch back later; delete them individually or use Reset all local data to remove everything. Your local notes, favorites and saved views stay on this device.
           </>
         }
         confirmLabel="Reset to demo"
@@ -554,7 +709,7 @@ export function ConnectionsPage({ route }: { route: ConnectionsRoute }) {
         title="Reset all local data?"
         description={
           <>
-            This clears every <span className="mono">pulse.v1.*</span> entry in this browser: notes ({localCounts.notes}), favorites ({localCounts.favorites}), checklists and local acknowledgments, saved views, filters, date range, theme, sidebar preference, sound/touch feedback settings, welcome-guide state and any imported snapshot (the app returns to the built-in demo data). This cannot be undone.
+            This clears every <span className="mono">pulse.v1.*</span> entry in this browser: notes ({localCounts.notes}), favorites ({localCounts.favorites}), checklists and local acknowledgments, saved views, filters, date range, custom themes, sidebar preference, sound/touch feedback, alert settings and quiet hours, reduce-motion preference, welcome-guide state and all saved snapshots (the app returns to the built-in demo data). This cannot be undone.
           </>
         }
         confirmLabel="Reset local data"
@@ -563,6 +718,23 @@ export function ConnectionsPage({ route }: { route: ConnectionsRoute }) {
         onConfirm={() => {
           setConfirmLocal(false);
           clearLocalUserData();
+        }}
+      />
+      <ConfirmDialog
+        open={Boolean(deleteSnapId)}
+        title="Delete this saved snapshot?"
+        description={
+          <>
+            {deleteSnapId ? `"${snapshots.find((s) => s.id === deleteSnapId)?.name ?? 'This snapshot'}" will be removed from the snapshot library in this browser.` : ''}{' '}
+            {deleteSnapId === activeSnapshotId ? 'It is currently active, so Pulse switches to another saved snapshot or back to the demo data.' : 'Other snapshots are unaffected.'} This cannot be undone.
+          </>
+        }
+        confirmLabel="Delete snapshot"
+        tone="danger"
+        onCancel={() => setDeleteSnapId(null)}
+        onConfirm={() => {
+          if (deleteSnapId) deleteSnapshot(deleteSnapId);
+          setDeleteSnapId(null);
         }}
       />
     </div>

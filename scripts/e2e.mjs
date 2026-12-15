@@ -432,14 +432,14 @@ let exportedText = '';
   await page.goto(BASE + '/#/connections', { waitUntil: 'load' });
   await page.waitForTimeout(250);
   check('reload keeps the imported snapshot as the data source', (await page.locator('.conn-page .data-source-chip').first().innerText()).includes('Imported snapshot'));
-  check('persisted snapshot is stored under pulse.v1.snapshot', (await page.evaluate(() => { try { return JSON.parse(localStorage.getItem('pulse.v1.snapshot') || 'null')?.v === 1; } catch { return false; } })) === true);
+  check('persisted snapshot is stored in the pulse.v1.snapshots library', (await page.evaluate(() => { try { const lib = JSON.parse(localStorage.getItem('pulse.v1.snapshots') || 'null'); return lib?.v === 2 && Array.isArray(lib.items) && lib.items.length === 1 && lib.activeId === lib.items[0].id; } catch { return false; } })) === true);
   // reset to demo through confirmation removes the saved snapshot
   await page.getByRole('button', { name: 'Reset to demo' }).click();
   await page.waitForTimeout(150);
   await page.locator('.modal-panel').getByRole('button', { name: 'Reset to demo' }).click();
   await page.waitForTimeout(250);
   check('reset to demo (confirmed) restores demo data', (await page.locator('.conn-page .data-source-chip').first().innerText()).includes('Demo data'));
-  check('reset to demo removes the saved snapshot', (await page.evaluate(() => localStorage.getItem('pulse.v1.snapshot'))) === null);
+  check('reset to demo keeps saved snapshot in library but deactivates it', (await page.evaluate(() => { try { return localStorage.getItem('pulse.v1.snapshot') === null && JSON.parse(localStorage.getItem('pulse.v1.snapshots') || 'null')?.activeId === null; } catch { return false; } })) === true);
   await page.reload({ waitUntil: 'load' });
   await page.waitForTimeout(300);
   check('demo stays active after reload following reset', (await page.locator('.conn-page .data-source-chip').first().innerText()).includes('Demo data'));
@@ -451,10 +451,10 @@ let exportedText = '';
   await page.waitForTimeout(150);
   await page.locator('.modal-panel').getByRole('button', { name: 'Reset local data' }).click();
   await page.waitForTimeout(300);
-  check('reset all local data restores demo and clears the saved snapshot', (await page.locator('.conn-page .data-source-chip').first().innerText()).includes('Demo data') && (await page.evaluate(() => localStorage.getItem('pulse.v1.snapshot'))) === null);
+  check('reset all local data restores demo and clears the snapshot library', (await page.locator('.conn-page .data-source-chip').first().innerText()).includes('Demo data') && (await page.evaluate(() => localStorage.getItem('pulse.v1.snapshots') === null && localStorage.getItem('pulse.v1.snapshot') === null)));
   await page.reload({ waitUntil: 'load' });
   await page.waitForTimeout(350);
-  check('reload after clearing local data stays on demo with no saved snapshot', (await page.locator('.conn-page .data-source-chip').first().innerText()).includes('Demo data') && (await page.evaluate(() => localStorage.getItem('pulse.v1.snapshot'))) === null);
+  check('reload after clearing local data stays on demo with no saved snapshots', (await page.locator('.conn-page .data-source-chip').first().innerText()).includes('Demo data') && (await page.evaluate(() => localStorage.getItem('pulse.v1.snapshots') === null && localStorage.getItem('pulse.v1.snapshot') === null)));
   // billing + coverage + adapter probe
   const covText = await page.locator('#coverage').innerText();
   check('coverage lists covered / simulated / missing separately', covText.includes('Covered') && covText.includes('Simulated') && covText.includes('Missing'));
@@ -566,7 +566,7 @@ let exportedText = '';
 /* ============================ 12. Responsive overflow ===================== */
 for (const vp of [{ w: 1536, h: 1024 }, { w: 1024, h: 768 }, { w: 768, h: 1024 }]) {
   const { context, page } = await openPage(browser, { theme: 'light', width: vp.w, height: vp.h });
-  for (const hash of ['#/', '#/projects', '#/projects/portfolio', '#/resources', '#/usage', '#/incidents', '#/connections']) {
+  for (const hash of ['#/', '#/projects', '#/projects/portfolio', '#/resources', '#/usage', '#/incidents', '#/connections', '#/alerts']) {
     await page.goto(BASE + '/' + hash, { waitUntil: 'load' });
     await page.waitForTimeout(220);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -577,7 +577,7 @@ for (const vp of [{ w: 1536, h: 1024 }, { w: 1024, h: 768 }, { w: 768, h: 1024 }
 // dark theme inner screens
 {
   const { context, page } = await openPage(browser, { theme: 'dark' });
-  for (const hash of ['#/projects/porpoise', '#/projects/portfolio', '#/resources', '#/usage', '#/incidents', '#/connections']) {
+  for (const hash of ['#/projects/porpoise', '#/projects/portfolio', '#/resources', '#/usage', '#/incidents', '#/connections', '#/alerts']) {
     await page.goto(BASE + '/' + hash, { waitUntil: 'load' });
     await page.waitForTimeout(220);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -650,8 +650,21 @@ for (const vp of [{ w: 1536, h: 1024 }, { w: 1024, h: 768 }, { w: 768, h: 1024 }
   check('help page has no horizontal overflow', overflow <= 0, String(overflow));
   await page.goto(BASE + '/#/connections', { waitUntil: 'load' });
   await page.waitForTimeout(300);
-  check('connections page includes sound and touch feedback switches', (await page.locator('#feedback [role="switch"]').count()) === 2);
+  check('connections page includes sound, touch and reduce-motion switches', (await page.locator('#feedback [role="switch"]').count()) === 3);
   check('connections page links to Help & guide', (await page.locator('#help-card a[href="#/help"]').count()) === 1);
+  check('feedback test buttons are labelled for each cue', (await page.locator('.feedback-test-btn').count()) === 5);
+  await page.locator('.feedback-test-btn', { hasText: 'Success' }).click();
+  await page.waitForTimeout(180);
+  check('testing a cue shows feedback confirmation', (await page.locator('.toast', { hasText: 'Feedback test: success' }).count()) >= 1 && (await page.locator('.toast', { hasText: 'Feedback test: success' }).first().innerText()).includes('Feedback test: success'));
+  await page.getByRole('switch', { name: 'Reduce motion' }).click();
+  await page.waitForTimeout(180);
+  check('reduce motion toggle applies to the root', (await page.evaluate(() => document.documentElement.dataset.reduceMotion)) === 'true' && (await page.evaluate(() => JSON.parse(localStorage.getItem('pulse.v1.reduceMotion') || 'null'))) === true);
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForTimeout(300);
+  check('reduce motion preference persists after reload', (await page.evaluate(() => document.documentElement.dataset.reduceMotion)) === 'true');
+  await page.getByRole('switch', { name: 'Reduce motion' }).click();
+  await page.waitForTimeout(150);
+  check('reduce motion can be turned off again', (await page.evaluate(() => document.documentElement.dataset.reduceMotion)) === 'false');
   await context.close();
 }
 
@@ -689,6 +702,229 @@ for (const vp of [{ w: 1536, h: 1024 }, { w: 1024, h: 768 }, { w: 768, h: 1024 }
   await page.locator('.more-sheet').getByRole('button', { name: /Forest theme/ }).click();
   await page.waitForTimeout(220);
   check('picking Forest from the phone menu applies the theme', (await page.evaluate(() => document.documentElement.dataset.themeId)) === 'forest');
+  await context.close();
+}
+
+/* ====================== 16. Custom theme studio =========================== */
+{
+  const { context, page } = await openPage(browser, { theme: 'light', hash: '#/connections' });
+  await page.waitForTimeout(320);
+  await page.locator('.theme-custom-actions button', { hasText: 'New theme' }).click();
+  await page.waitForTimeout(280);
+  check('theme studio opens from Settings', await page.locator('.studio-panel').isVisible());
+  await page.getByLabel('Theme name').fill('Lagoon Test');
+  await page.getByRole('button', { name: 'Accent #14B8A6' }).click();
+  await page.locator('.studio-swatch[aria-label="Navy"]').click();
+  await page.getByRole('button', { name: 'Save & apply' }).click();
+  await page.waitForTimeout(320);
+  const st = await page.evaluate(() => ({
+    id: document.documentElement.dataset.themeId,
+    mode: document.documentElement.dataset.theme,
+    accent: document.documentElement.style.getPropertyValue('--accent').trim().toUpperCase(),
+    bg: getComputedStyle(document.documentElement).getPropertyValue('--bg').trim().toUpperCase(),
+    pref: JSON.parse(localStorage.getItem('pulse.v1.theme') || 'null'),
+    themes: JSON.parse(localStorage.getItem('pulse.v1.customThemes') || '[]'),
+  }));
+  check('custom theme is saved, applied and uses chosen accent + surface', st.id === 'custom' && st.mode === 'dark' && st.accent === '#14B8A6' && st.bg === '#07131C' && String(st.pref).startsWith('custom:') && st.themes.length === 1 && st.themes[0].name === 'Lagoon Test', JSON.stringify(st));
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForTimeout(360);
+  const st2 = await page.evaluate(() => ({ id: document.documentElement.dataset.themeId, accent: document.documentElement.style.getPropertyValue('--accent').trim().toUpperCase() }));
+  check('custom theme persists and reapplies after reload', st2.id === 'custom' && st2.accent === '#14B8A6');
+  await page.getByRole('button', { name: /^Ocean/ }).click();
+  await page.waitForTimeout(180);
+  check('choosing a preset clears the inline custom palette', (await page.evaluate(() => document.documentElement.dataset.themeId)) === 'ocean' && (await page.evaluate(() => document.documentElement.style.getPropertyValue('--accent'))) === '');
+  await page.locator('.theme-custom-card', { hasText: 'Lagoon Test' }).locator('.theme-card-main').click();
+  await page.waitForTimeout(200);
+  check('saved custom theme can be re-selected', (await page.evaluate(() => document.documentElement.dataset.themeId)) === 'custom' && (await page.evaluate(() => document.documentElement.style.getPropertyValue('--accent').trim().toUpperCase())) === '#14B8A6');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export Lagoon Test' }).click()]);
+  const exportedTheme = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
+  check('custom theme exports as shareable JSON', dl.suggestedFilename().endsWith('-theme.json') && exportedTheme.version === 1 && exportedTheme.name === 'Lagoon Test' && exportedTheme.accent === '#14B8A6' && exportedTheme.surface === '#07131C', dl.suggestedFilename());
+  const importedTheme = { version: 1, name: 'Bay Remix', base: 'sand', mode: 'light', surface: '#FBF5EA', accent: '#E11D48' };
+  await page.locator('input[aria-label="Import custom theme JSON"]').setInputFiles({ name: 'bay-theme.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(importedTheme)) });
+  await page.waitForTimeout(380);
+  const st3 = await page.evaluate(() => ({
+    id: document.documentElement.dataset.themeId,
+    mode: document.documentElement.dataset.theme,
+    accent: document.documentElement.style.getPropertyValue('--accent').trim().toUpperCase(),
+    themes: JSON.parse(localStorage.getItem('pulse.v1.customThemes') || '[]'),
+  }));
+  check('community theme JSON imports and applies', st3.id === 'custom' && st3.mode === 'light' && st3.accent === '#E11D48' && st3.themes.length === 2 && st3.themes.some((t) => t.name === 'Bay Remix'), JSON.stringify(st3));
+  await page.getByRole('button', { name: 'Delete Bay Remix' }).click();
+  await page.waitForTimeout(220);
+  await page.locator('.modal-panel').getByRole('button', { name: 'Delete theme' }).click();
+  await page.waitForTimeout(320);
+  const st4 = await page.evaluate(() => ({
+    themes: JSON.parse(localStorage.getItem('pulse.v1.customThemes') || '[]'),
+    pref: JSON.parse(localStorage.getItem('pulse.v1.theme') || 'null'),
+    id: document.documentElement.dataset.themeId,
+  }));
+  check('deleting the active custom theme falls back to Midnight safely', st4.themes.length === 1 && st4.pref === 'dark' && st4.id === 'dark', JSON.stringify(st4));
+  await context.close();
+}
+
+/* ====================== 17. Multiple named snapshots ====================== */
+{
+  const { context, page } = await openPage(browser, { theme: 'light', hash: '#/connections' });
+  await page.waitForTimeout(320);
+  const snapA = {
+    start: '2026-12-07T00:00:00.000Z',
+    end: '2026-12-09T23:59:59.999Z',
+    scripts: ['portfolio-web'],
+    build: { has_reached_build_minutes_limit: false },
+    w: [{ dimensions: { date: '2026-12-07', scriptName: 'portfolio-web' }, sum: { requests: 120, errors: 0 } }],
+    k: [],
+    errors: [],
+  };
+  const snapB = {
+    ...snapA,
+    end: '2026-12-13T23:59:59.999Z',
+    scripts: ['portfolio-web', 'peek-api'],
+    w: [
+      { dimensions: { date: '2026-12-07', scriptName: 'portfolio-web' }, sum: { requests: 120, errors: 0 } },
+      { dimensions: { date: '2026-12-13', scriptName: 'peek-api' }, sum: { requests: 50, errors: 1 } },
+    ],
+  };
+  await page.setInputFiles('#snapshot-file-input', { name: 'winter-week.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(snapA)) });
+  await page.waitForTimeout(420);
+  await page.setInputFiles('#snapshot-file-input', { name: 'launch-week.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(snapB)) });
+  await page.waitForTimeout(420);
+  check('two imports appear in the snapshot library timeline', (await page.locator('.snap-library .snap-item').count()) === 2);
+  check('latest import becomes active in the library', (await page.locator('.snap-library .snap-item', { hasText: 'launch-week' }).innerText()).includes('Active'));
+  check('header snapshot switcher shows the active snapshot', (await page.locator('.topbar .snapshot-switch-btn').innerText()).includes('launch-week'));
+  await page.locator('.topbar .snapshot-switch-btn').click();
+  await page.waitForTimeout(260);
+  check('header switcher lists demo plus saved snapshots as a timeline', await page.locator('.snapshot-popover').isVisible() && (await page.locator('.snapshot-popover .snapshot-timeline-item').count()) === 3);
+  await page.locator('.snapshot-popover .snapshot-timeline-item', { hasText: 'winter-week' }).click();
+  await page.waitForTimeout(380);
+  check('switching snapshot from the header activates it', (await page.locator('.topbar .snapshot-switch-btn').innerText()).includes('winter-week') && (await page.locator('#data-source').innerText()).includes('winter-week.json'));
+  await page.locator('.snap-library .snap-item', { hasText: 'launch-week' }).getByRole('button', { name: 'Rename launch-week' }).click();
+  await page.waitForTimeout(200);
+  const renameInput = page.getByLabel('New name for launch-week');
+  await renameInput.fill('Launch day');
+  await renameInput.press('Enter');
+  await page.waitForTimeout(280);
+  check('snapshot can be renamed', (await page.locator('.snap-library .snap-item', { hasText: 'Launch day' }).count()) === 1);
+  await page.locator('.snap-library .snap-item', { hasText: 'Launch day' }).getByRole('button', { name: 'Use', exact: true }).click();
+  await page.waitForTimeout(380);
+  check('Use activates a saved snapshot from the library', (await page.locator('.topbar .snapshot-switch-btn').innerText()).includes('Launch day') && (await page.locator('#data-source').innerText()).includes('launch-week.json'));
+  await page.locator('.snap-library .snap-item', { hasText: 'Launch day' }).getByRole('button', { name: 'Delete Launch day' }).click();
+  await page.waitForTimeout(220);
+  await page.locator('.modal-panel').getByRole('button', { name: 'Delete snapshot' }).click();
+  await page.waitForTimeout(380);
+  check('deleting the active snapshot switches to the remaining one', (await page.locator('.snap-library .snap-item').count()) === 1 && (await page.locator('.topbar .snapshot-switch-btn').innerText()).includes('winter-week'));
+  const lib = await page.evaluate(() => JSON.parse(localStorage.getItem('pulse.v1.snapshots') || 'null'));
+  check('snapshot library persists the renamed remaining snapshot', lib?.v === 2 && lib.items.length === 1 && lib.activeId === lib.items[0].id && lib.items[0].name === 'winter-week' && lib.items[0].snapshot.scripts.length === 1);
+  await context.close();
+}
+
+/* ====================== 18. Interactive charts, compare, reports ========== */
+{
+  const { context, page } = await openPage(browser, { theme: 'light', hash: '#/' });
+  await page.waitForTimeout(360);
+  const svg = page.locator('.ov-chart-card .chart-focus svg');
+  const box = await svg.boundingBox();
+  await page.mouse.click(box.x + box.width * 0.3, box.y + box.height * 0.55);
+  await page.waitForTimeout(260);
+  const dayText = await page.locator('.ov-day-detail').innerText();
+  check('clicking a chart point pins the day detail', await page.locator('.ov-day-detail').isVisible() && /requests/.test(dayText) && /errors/.test(dayText) && dayText.includes('Dec'));
+  check('pinned day detail lists project breakdown', (await page.locator('.ov-day-project').count()) >= 1);
+  await page.locator('.ov-day-clear').click();
+  await page.waitForTimeout(160);
+  check('clearing hides the pinned day detail', (await page.locator('.ov-day-detail').count()) === 0);
+
+  await page.getByRole('button', { name: 'Compare two date ranges' }).click();
+  await page.waitForTimeout(300);
+  check('compare opens two period columns', await page.locator('.compare-card').isVisible() && (await page.locator('.compare-col').count()) === 2);
+  check('compare defaults to two halves of the selected range', /Dec 7\s*[-–]\s*9/.test(await page.locator('.compare-col-a .compare-range-label').innerText()) && /Dec 10\s*[-–]\s*13/.test(await page.locator('.compare-col-b .compare-range-label').innerText()) && (await page.getByLabel('Period A start date').inputValue()) === '2026-12-07' && (await page.getByLabel('Period B end date').inputValue()) === '2026-12-13');
+  await page.getByLabel('Period A end date').selectOption('2026-12-08');
+  await page.waitForTimeout(260);
+  check('changing period A updates that column', /Dec 7\s*[-–]\s*8/.test(await page.locator('.compare-col-a .compare-range-label').innerText()) && (await page.getByLabel('Period A end date').inputValue()) === '2026-12-08');
+  check('comparison delta table lists five metrics plus header', (await page.locator('.compare-delta-row').count()) === 6);
+  await page.getByRole('button', { name: 'Close comparison' }).click();
+  await page.waitForTimeout(200);
+  check('comparison closes', (await page.locator('.compare-card').count()) === 0);
+
+  await page.getByRole('button', { name: 'Export workspace report' }).click();
+  await page.waitForTimeout(160);
+  check('workspace report menu offers Markdown and CSV', (await page.locator('.action-popover button', { hasText: 'Markdown report' }).count()) === 1 && (await page.locator('.action-popover button', { hasText: 'CSV data' }).count()) === 1);
+  const [mdDl] = await Promise.all([page.waitForEvent('download'), page.locator('.action-popover button', { hasText: 'Markdown report' }).click()]);
+  const mdText = fs.readFileSync(await mdDl.path(), 'utf8');
+  check('workspace Markdown report downloads with summary, usage and attention', mdDl.suggestedFilename() === 'pulse-workspace-report-2026-12-13.md' && mdText.includes('# Pulse workspace report') && mdText.includes('## Usage & limits') && mdText.includes('## Needs attention') && mdText.includes('Workers requests'), mdDl.suggestedFilename());
+  await page.getByRole('button', { name: 'Export workspace report' }).click();
+  await page.waitForTimeout(160);
+  const [csvDl] = await Promise.all([page.waitForEvent('download'), page.locator('.action-popover button', { hasText: 'CSV data' }).click()]);
+  const csvText = fs.readFileSync(await csvDl.path(), 'utf8');
+  check('workspace CSV report downloads with structured meter rows', csvDl.suggestedFilename() === 'pulse-workspace-report-2026-12-13.csv' && csvText.startsWith('section,item,metric,value,unit,status') && csvText.includes('meter,Workers requests,used') && csvText.includes('project,Portfolio,health'), csvDl.suggestedFilename());
+
+  await page.goto(BASE + '/#/projects/portfolio', { waitUntil: 'load' });
+  await page.waitForTimeout(360);
+  await page.getByRole('button', { name: 'Export project report' }).click();
+  await page.waitForTimeout(160);
+  const [pdDl] = await Promise.all([page.waitForEvent('download'), page.locator('.action-popover button', { hasText: 'Markdown report' }).click()]);
+  const pdText = fs.readFileSync(await pdDl.path(), 'utf8');
+  check('project Markdown report covers status, resources, deployments and incidents', pdDl.suggestedFilename() === 'pulse-portfolio-report-2026-12-13.md' && pdText.includes('# Pulse project report') && pdText.includes('Portfolio') && pdText.includes('## Resources') && pdText.includes('## Recent deployments') && pdText.includes('## Incidents'), pdDl.suggestedFilename());
+  await context.close();
+}
+
+/* ====================== 19. Usage forecasts =============================== */
+{
+  const { context, page } = await openPage(browser, { theme: 'light', hash: '#/usage' });
+  await page.waitForTimeout(360);
+  await page.locator('.usage-row', { hasText: 'KV writes' }).click();
+  await page.waitForTimeout(260);
+  const f1 = await page.locator('.usage-side-detail .forecast-card').innerText();
+  check('daily meter forecast shows projection and trend hit line', /forecast/i.test(f1) && /Next day projected|On pace to reach the limit/.test(f1) && f1.includes('Linear trend across 7 daily points') && /limit/.test(f1), f1.slice(0, 180));
+  await page.locator('.usage-row', { hasText: 'Builds' }).click();
+  await page.waitForTimeout(260);
+  const f2 = await page.locator('.usage-side-detail .forecast-card').innerText();
+  check('monthly builds forecast projects month-end total', f2.includes('month-end total') && /month|limit/.test(f2) && f2.includes('Average pace across 7 daily points'), f2.slice(0, 180));
+  await page.locator('.usage-row', { hasText: 'D1 storage' }).click();
+  await page.waitForTimeout(260);
+  const f3 = await page.locator('.usage-side-detail .forecast-card').innerText();
+  check('storage forecast stays honest when no trend exists', f3.includes('Forecast unavailable') && f3.includes('point-in-time'));
+  await context.close();
+}
+
+/* ====================== 20. Smart alerts & quiet hours =================== */
+{
+  const { context, page } = await openPage(browser, { theme: 'dark', width: 390, height: 844, mobile: true, hash: '#/alerts' });
+  await page.waitForTimeout(380);
+  const alertText = await page.locator('.alerts-page').innerText();
+  check('smart alerts page lists critical and warning alerts from the snapshot', (await page.locator('.smart-alert').count()) >= 2 && alertText.includes('Critical') && alertText.includes('Warning'));
+  check('smart alert rules show 80% warning and 95% critical thresholds', alertText.includes('80%') && alertText.includes('95%'));
+  check('smart alerts page explains no background polling', alertText.includes('does not run in the background'));
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  check('smart alerts page has no horizontal overflow on mobile', overflow <= 0, String(overflow));
+  check('web build explains Android system notifications availability', alertText.includes('installed app'));
+
+  await page.getByRole('switch', { name: 'Quiet hours' }).click();
+  await page.waitForTimeout(180);
+  await page.getByLabel('Quiet hours start time').fill('00:00');
+  await page.getByLabel('Quiet hours end time').fill('23:59');
+  await page.waitForTimeout(220);
+  await page.locator('.alerts-project-check', { hasText: 'Portfolio' }).locator('input').check();
+  await page.waitForTimeout(260);
+  const prefs = await page.evaluate(() => JSON.parse(localStorage.getItem('pulse.v1.alertPrefs') || '{}'));
+  check('quiet hours mute the chosen project alert and mark it quiet now', (await page.locator('.smart-alert.is-muted').count()) >= 1 && (await page.locator('.smart-alert.is-muted').first().innerText()).includes('Quiet now'));
+  check('quiet hours preferences persist locally', prefs.quietHoursEnabled === true && prefs.quietStart === '00:00' && prefs.quietEnd === '23:59' && Array.isArray(prefs.mutedProjects) && prefs.mutedProjects.includes('portfolio'), JSON.stringify(prefs));
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForTimeout(380);
+  check('quiet hours settings survive reload', (await page.locator('.alerts-quiet-note').first().innerText()).includes('active right now') && (await page.locator('.smart-alert.is-muted').count()) >= 1);
+
+  const deviceSwitch = page.getByRole('switch', { name: 'Device notifications' });
+  await deviceSwitch.click();
+  await page.waitForTimeout(200);
+  check('device notifications switch turns off and persists', (await page.evaluate(() => JSON.parse(localStorage.getItem('pulse.v1.alertPrefs') || '{}').deviceNotifications)) === false);
+  await deviceSwitch.click();
+  await page.waitForTimeout(200);
+  check('device notifications switch turns back on', (await page.evaluate(() => JSON.parse(localStorage.getItem('pulse.v1.alertPrefs') || '{}').deviceNotifications)) === true);
+
+  await page.getByRole('button', { name: 'Send test alert' }).click();
+  await page.waitForTimeout(260);
+  check('test alert plays the in-app cue on web', (await page.locator('.toast', { hasText: 'Test cue played in-app' }).count()) >= 1);
+  await page.getByRole('button', { name: 'Menu and settings' }).click();
+  await page.waitForTimeout(280);
+  check('phone menu links to Smart alerts', (await page.locator('.more-sheet').innerText()).includes('Smart alerts') && (await page.locator('.more-sheet a[href="#/alerts"]').count()) === 1);
   await context.close();
 }
 

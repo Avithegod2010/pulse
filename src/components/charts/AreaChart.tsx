@@ -23,6 +23,10 @@ interface AreaChartProps {
   emptyMessage?: string;
   /** Whether the peak day is highlighted before any hover, focus or tap. */
   defaultActive?: 'peak' | 'none';
+  /** Key of a pinned / selected day (e.g. from a parent detail panel). */
+  selectedKey?: string | null;
+  /** Called when the user taps or clicks a day (or presses Enter on a focused point). */
+  onSelect?: (key: string) => void;
 }
 
 export function AreaChart({
@@ -34,6 +38,8 @@ export function AreaChart({
   compact = false,
   emptyMessage = 'No activity in this range',
   defaultActive = 'peak',
+  selectedKey = null,
+  onSelect,
 }: AreaChartProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const width = useElementWidth(wrapRef, 620);
@@ -86,9 +92,17 @@ export function AreaChart({
   const placeRight = activeX + tooltipHalf + 6 <= width - tooltipHalf;
   const tooltipLeft = Math.min(Math.max(activeX + (placeRight ? tooltipHalf + 20 : -tooltipHalf - 20), tooltipHalf + 4), Math.max(tooltipHalf + 4, width - tooltipHalf - 4));
 
-  const pickFromClientX = (clientX: number, rect: DOMRect) => {
+  const pickFromClientX = (clientX: number, rect: DOMRect): number => {
     const px = ((clientX - rect.left) / (rect.width || 1)) * width;
-    setActive(nearestIndex(xs, px));
+    const idx = nearestIndex(xs, px);
+    setActive(idx);
+    return idx;
+  };
+
+  const selectFromClientX = (clientX: number, rect: DOMRect) => {
+    const idx = pickFromClientX(clientX, rect);
+    const point = points[idx];
+    if (point && onSelect) onSelect(point.key);
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -106,6 +120,11 @@ export function AreaChart({
     } else if (e.key === 'End') {
       e.preventDefault();
       setActive(n - 1);
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      if (onSelect && activePoint) {
+        e.preventDefault();
+        onSelect(activePoint.key);
+      }
     }
   };
 
@@ -115,7 +134,7 @@ export function AreaChart({
 
   const unitWord = unitPlural;
   const description = activePoint
-    ? `${ariaLabel}. ${activePoint.label}: ${fmtInt(activePoint.value)} ${unitWord}${activePoint.errors != null ? `, ${activePoint.errors} errors` : ''}${activePoint.note ? ', ' + activePoint.note : ''}. Use left and right arrow keys to change the day.`
+    ? `${ariaLabel}. ${activePoint.label}: ${fmtInt(activePoint.value)} ${unitWord}${activePoint.errors != null ? `, ${activePoint.errors} errors` : ''}${activePoint.note ? ', ' + activePoint.note : ''}. Use left and right arrow keys to change the day${onSelect ? ' and press Enter to pin it' : ''}.`
     : `${ariaLabel}. ${n} days, ${fmtInt(points.reduce((acc, p) => acc + p.value, 0))} ${unitWord} in total, peak ${fmtInt(maxValue)} on ${points[peakIndex].label}. Hover, focus or use arrow keys to inspect a day.`;
 
   return (
@@ -133,7 +152,7 @@ export function AreaChart({
           viewBox={`0 0 ${width} ${height}`}
           aria-hidden="true"
           onPointerMove={(e) => pickFromClientX(e.clientX, e.currentTarget.getBoundingClientRect())}
-          onPointerDown={(e) => pickFromClientX(e.clientX, e.currentTarget.getBoundingClientRect())}
+          onPointerDown={(e) => selectFromClientX(e.clientX, e.currentTarget.getBoundingClientRect())}
         >
           <defs>
             <linearGradient id={`area-${gid}`} x1="0" y1="0" x2="0" y2="1">
@@ -186,18 +205,20 @@ export function AreaChart({
             const x = xs[i];
             const y = ys[i];
             const isActive = activeSafe != null && i === activeSafe;
+            const isSelected = selectedKey != null && selectedKey === p.key;
             const labelX = Math.min(Math.max(x, padL + 16), width - padR - 16);
             return (
-              <g key={p.key}>
+              <g key={p.key} className={isSelected ? 'chart-point is-selected' : 'chart-point'}>
                 <circle
                   cx={x}
                   cy={y}
-                  r={isActive ? 5.5 : 4.2}
+                  r={isSelected ? 6 : isActive ? 5.5 : 4.2}
                   fill="var(--panel)"
                   stroke="var(--chart-line)"
-                  strokeWidth={isActive ? 3 : 2.4}
+                  strokeWidth={isSelected ? 3.6 : isActive ? 3 : 2.4}
                 />
-                {isActive && !allZero && <circle cx={x} cy={y} r={10} fill="var(--accent)" opacity={0.16} />}
+                {isSelected && !allZero && <circle cx={x} cy={y} r={12} fill="var(--accent)" opacity={0.2} stroke="var(--accent)" strokeWidth={1.2} />}
+                {isActive && !isSelected && !allZero && <circle cx={x} cy={y} r={10} fill="var(--accent)" opacity={0.16} />}
                 {!compactMode && (
                   <text x={labelX} y={Math.max(14, y - 12)} textAnchor="middle" className="chart-point-label" fontSize={12.5}>
                     {valueFormatter(p.value)}

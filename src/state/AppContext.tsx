@@ -19,16 +19,30 @@ import type {
   WorkspaceMeta,
 } from '../lib/types';
 import { DEFAULT_THEME, getThemeDef, resolveThemeId } from '../lib/themes';
+import {
+  MAX_CUSTOM_THEMES,
+  CUSTOM_NAME_MAX,
+  applyCustomPaletteToRoot,
+  buildCustomPalette,
+  customThemeId,
+  newCustomThemeId,
+  sanitizeCustomThemes,
+  type CustomThemeDef,
+  type CustomThemeDraft,
+} from '../lib/customThemes';
+import { DEFAULT_ALERT_PREFS, sanitizeAlertPrefs, type AlertPrefs } from '../lib/alerts';
 import { DEMO_META, buildDemoSnapshot } from '../lib/demo';
 import { deriveWorkspace, type RangeSelection, type WorkspaceModel } from '../lib/derive';
 import { describeSource } from '../lib/sources';
 import { MAX_SNAPSHOT_BYTES, serializeSnapshot, snapshotFileName } from '../lib/snapshot';
 import { loadManualSnapshot } from '../lib/providers/manualSnapshotAdapter';
 import {
+  MAX_SAVED_SNAPSHOTS,
   STORAGE_KEYS,
   clearPulseLocal,
   decodePersistedSnapshot,
-  encodePersistedSnapshot,
+  decodeSnapshotLibrary,
+  encodeSnapshotLibrary,
   isRangeSelection,
   isStringArray,
   isStringRecord,
@@ -36,6 +50,7 @@ import {
   readJSON,
   removeKey,
   writeJSON,
+  type SnapshotRecord,
 } from '../lib/storage';
 import { downloadTextFile } from '../hooks/download';
 import {
@@ -101,6 +116,9 @@ interface AppContextValue {
   resolvedTheme: ResolvedTheme;
   setThemePref: (pref: ThemePref) => void;
   toggleTheme: () => void;
+  customThemes: CustomThemeDef[];
+  saveCustomTheme: (draft: CustomThemeDraft, editId?: string | null) => CustomThemeDef;
+  deleteCustomTheme: (id: string) => void;
   /* sidebar */
   sidebarCollapsed: boolean;
   toggleSidebar: () => void;
@@ -119,8 +137,14 @@ interface AppContextValue {
   importError: ImportErrorState | null;
   dismissImportError: () => void;
   importSnapshotFile: (file: File) => Promise<boolean>;
+  importSnapshotText: (text: string, fileName?: string | null, name?: string | null) => boolean;
   exportSnapshot: () => void;
   resetToDemo: () => void;
+  snapshots: SnapshotRecord[];
+  activeSnapshotId: string | null;
+  activateSnapshot: (id: string) => void;
+  renameSnapshot: (id: string, name: string) => void;
+  deleteSnapshot: (id: string) => void;
   /* local user data */
   notes: Record<string, string>;
   setNote: (id: string, text: string) => void;
@@ -147,6 +171,10 @@ interface AppContextValue {
   tourOpen: boolean;
   openTour: () => void;
   closeTour: () => void;
+  reduceMotion: boolean;
+  setReduceMotion: (on: boolean) => void;
+  alertPrefs: AlertPrefs;
+  setAlertPrefs: (patch: Partial<AlertPrefs>) => void;
   /* ui */
   paletteOpen: boolean;
   setPaletteOpen: (open: boolean) => void;
@@ -182,28 +210,76 @@ function demoDataset(): DatasetState {
   return { snapshot, meta: DEMO_META, source: describeSource({ mode: 'demo', snapshot }) };
 }
 
-function restoredDataset(): DatasetState | null {
-  const raw = readJSON<unknown>(STORAGE_KEYS.snapshot, null);
-  if (raw === null) return null;
-  const decoded = decodePersistedSnapshot(raw);
-  if (!decoded) {
-    // Corrupt, tampered or outdated record: drop it and fall back to the demo.
-    removeKey(STORAGE_KEYS.snapshot);
-    return null;
-  }
-  const result = loadManualSnapshot(decoded.snapshot, {
-    fileName: decoded.fileName,
-    importedAt: decoded.importedAt,
-  });
-  if (!result.ok || !result.payload) {
-    removeKey(STORAGE_KEYS.snapshot);
-    return null;
-  }
+const SESSION_ONLY_NOTE =
+  'A local snapshot kept in memory for this tab only because browser storage is unavailable or full. Reloading clears it.';
+
+function datasetFromRecord(record: SnapshotRecord): DatasetState | null {
+  const result = loadManualSnapshot(record.snapshot, { fileName: record.fileName, importedAt: record.importedAt });
+  if (!result.ok || !result.payload) return null;
   return { snapshot: result.payload.snapshot, meta: result.payload.meta, source: result.payload.source };
 }
 
-function initialDataset(): DatasetState {
-  return restoredDataset() ?? demoDataset();
+interface RestoredLibrary {
+  dataset: DatasetState;
+  items: SnapshotRecord[];
+  activeId: string | null;
+}
+
+function snapshotNameFrom(fileName: string | null | undefined, fallback = 'Imported snapshot'): string {
+  const base = (fileName ?? '').replace(/\.json$/i, '').trim();
+  return (base || fallback).slice(0, 40);
+}
+
+/** Restore the snapshot library (v2), migrating a legacy single snapshot if needed. */
+function restoreLibrary(): RestoredLibrary {
+  const rawLib = readJSON<unknown>(STORAGE_KEYS.snapshots, null);
+  if (rawLib !== null) {
+    const lib = decodeSnapshotLibrary(rawLib);
+    if (lib) {
+      const active = lib.activeId ? lib.items.find((x) => x.id === lib.activeId) ?? null : null;
+      if (active) {
+        const ds = datasetFromRecord(active);
+        if (ds) return { dataset: ds, items: lib.items, activeId: active.id };
+      }
+      return { dataset: demoDataset(), items: lib.items, activeId: null };
+    }
+    removeKey(STORAGE_KEYS.snapshots);
+  }
+
+  // Legacy single-snapshot record (pulse.v1.snapshot) -> one-item library.
+  const legacyRaw = readJSON<unknown>(STORAGE_KEYS.snapshot, null);
+  if (legacyRaw !== null) {
+    const decoded = decodePersistedSnapshot(legacyRaw);
+    if (decoded) {
+      const id = 'snap-' + Date.now().toString(36);
+      const item: SnapshotRecord = {
+        id,
+        name: snapshotNameFrom(decoded.fileName),
+        fileName: decoded.fileName,
+        importedAt: decoded.importedAt,
+        snapshot: decoded.snapshot,
+      };
+      const ds = datasetFromRecord(item);
+      if (ds) {
+        writeJSON(STORAGE_KEYS.snapshots, encodeSnapshotLibrary(id, [item]));
+        removeKey(STORAGE_KEYS.snapshot);
+        return { dataset: ds, items: [item], activeId: id };
+      }
+    }
+    removeKey(STORAGE_KEYS.snapshot);
+  }
+  return { dataset: demoDataset(), items: [], activeId: null };
+}
+
+function uniqueSnapshotName(base: string, items: SnapshotRecord[]): string {
+  const clean = base.trim().slice(0, 40) || 'Imported snapshot';
+  if (!items.some((x) => x.name === clean)) return clean;
+  for (let i = 2; i < 100; i++) {
+    const suffix = ' (' + i + ')';
+    const candidate = clean.slice(0, 40 - suffix.length) + suffix;
+    if (!items.some((x) => x.name === candidate)) return candidate;
+  }
+  return clean.slice(0, 34) + ' ' + Date.now().toString(36).slice(-4);
 }
 
 function sanitizeResourceFilters(raw: unknown): ResourceFiltersState {
@@ -271,13 +347,22 @@ function sanitizeChecks(raw: unknown): Record<string, boolean[]> {
 
 export function AppProvider({ children }: { children: ReactNode }) {
   /* ------------------------------- theme ---------------------------------- */
+  const [customThemes, setCustomThemes] = useState<CustomThemeDef[]>(() => sanitizeCustomThemes(readJSON<unknown>(STORAGE_KEYS.customThemes, [])));
   const [themePref, setThemePrefState] = useState<ThemePref>(() => {
     const stored = readJSON<ThemePref | null>(STORAGE_KEYS.theme, null, (v): v is ThemePref => isThemePref(v));
-    return stored ?? DEFAULT_THEME;
+    if (stored) {
+      const cid = customThemeId(stored);
+      if (cid && !customThemes.some((t) => t.id === cid)) return DEFAULT_THEME;
+      return stored;
+    }
+    return DEFAULT_THEME;
   });
   const systemDark = useMediaQuery('(prefers-color-scheme: dark)');
-  const themeId: ThemeId = resolveThemeId(themePref, systemDark);
-  const resolvedTheme: ResolvedTheme = getThemeDef(themeId).mode;
+  const activeCustomId = customThemeId(themePref);
+  const activeCustom = activeCustomId ? customThemes.find((t) => t.id === activeCustomId) ?? null : null;
+  const themeId: ThemeId = activeCustom ? (activeCustom.mode === 'dark' ? 'dark' : 'light') : customThemeId(themePref) ? DEFAULT_THEME : resolveThemeId(themePref, systemDark);
+  const resolvedTheme: ResolvedTheme = activeCustom ? activeCustom.mode : getThemeDef(themeId).mode;
+  const customPalette = useMemo(() => (activeCustom ? buildCustomPalette(activeCustom) : null), [activeCustom]);
 
   /* --------------------------- feedback & tour ----------------------------- */
   const [feedback, setFeedbackState] = useState<FeedbackPrefs>(() => getFeedbackPrefs());
@@ -293,13 +378,32 @@ export function AppProvider({ children }: { children: ReactNode }) {
     writeJSON(STORAGE_KEYS.onboarded, true);
   }, []);
 
+  const [reduceMotion, setReduceMotionState] = useState<boolean>(() =>
+    readJSON<boolean>(STORAGE_KEYS.reduceMotion, false, (v): v is boolean => typeof v === 'boolean'),
+  );
+  const setReduceMotion = useCallback((on: boolean) => {
+    setReduceMotionState(on);
+    writeJSON(STORAGE_KEYS.reduceMotion, on);
+  }, []);
+
+  const [alertPrefs, setAlertPrefsState] = useState<AlertPrefs>(() => sanitizeAlertPrefs(readJSON<unknown>(STORAGE_KEYS.alertPrefs, null)));
+  const setAlertPrefs = useCallback((patch: Partial<AlertPrefs>) => {
+    setAlertPrefsState((prev) => {
+      const next = sanitizeAlertPrefs({ ...prev, ...patch });
+      writeJSON(STORAGE_KEYS.alertPrefs, next);
+      return next;
+    });
+  }, []);
+
   useEffect(() => {
     const root = document.documentElement;
     root.dataset.theme = resolvedTheme;
-    root.dataset.themeId = themeId;
+    root.dataset.themeId = activeCustom ? 'custom' : themeId;
+    root.dataset.reduceMotion = reduceMotion ? 'true' : 'false';
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', getThemeDef(themeId).themeColor);
-  }, [resolvedTheme, themeId]);
+    if (meta) meta.setAttribute('content', customPalette ? customPalette.themeColor : getThemeDef(themeId).themeColor);
+    applyCustomPaletteToRoot(customPalette);
+  }, [resolvedTheme, themeId, activeCustom, customPalette, reduceMotion]);
 
   const setThemePref = useCallback((pref: ThemePref) => {
     setThemePrefState(pref);
@@ -309,6 +413,44 @@ export function AppProvider({ children }: { children: ReactNode }) {
     // Quick toggle jumps between the two original Pulse identities.
     setThemePref(resolvedTheme === 'dark' ? 'light' : 'dark');
   }, [resolvedTheme, setThemePref]);
+
+  const saveCustomTheme = useCallback(
+    (draft: CustomThemeDraft, editId?: string | null): CustomThemeDef => {
+      const now = new Date().toISOString();
+      const clean: CustomThemeDraft = {
+        name: draft.name.trim().slice(0, CUSTOM_NAME_MAX) || 'My theme',
+        base: draft.base,
+        mode: draft.mode,
+        surface: draft.surface.toUpperCase(),
+        accent: draft.accent.toUpperCase(),
+      };
+      const existing = editId ? customThemes.find((t) => t.id === editId) ?? null : null;
+      const def: CustomThemeDef = existing
+        ? { ...existing, ...clean, updatedAt: now }
+        : { id: newCustomThemeId(), ...clean, createdAt: now, updatedAt: now };
+      const next = existing ? customThemes.map((t) => (t.id === def.id ? def : t)) : [...customThemes, def].slice(-MAX_CUSTOM_THEMES);
+      setCustomThemes(next);
+      writeJSON(STORAGE_KEYS.customThemes, next);
+      const pref: ThemePref = `custom:${def.id}`;
+      setThemePrefState(pref);
+      writeJSON(STORAGE_KEYS.theme, pref);
+      return def;
+    },
+    [customThemes],
+  );
+
+  const deleteCustomTheme = useCallback(
+    (id: string) => {
+      const next = customThemes.filter((t) => t.id !== id);
+      setCustomThemes(next);
+      writeJSON(STORAGE_KEYS.customThemes, next);
+      if (themePref === `custom:${id}`) {
+        setThemePrefState(DEFAULT_THEME);
+        writeJSON(STORAGE_KEYS.theme, DEFAULT_THEME);
+      }
+    },
+    [customThemes, themePref],
+  );
 
   /* ------------------------------ layout ---------------------------------- */
   const isMobile = useMediaQuery('(max-width: 767px)');
@@ -328,11 +470,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [sidebarCollapsed]);
 
   /* ------------------------------- dataset -------------------------------- */
-  const [dataset, setDataset] = useState<DatasetState>(initialDataset);
+  const initialLibRef = useRef<RestoredLibrary | null>(null);
+  if (initialLibRef.current === null) initialLibRef.current = restoreLibrary();
+  const initialLib = initialLibRef.current;
+  const [dataset, setDataset] = useState<DatasetState>(initialLib.dataset);
+  const [snapshots, setSnapshots] = useState<SnapshotRecord[]>(initialLib.items);
+  const [activeSnapshotId, setActiveSnapshotId] = useState<string | null>(initialLib.activeId);
   const [importError, setImportError] = useState<ImportErrorState | null>(null);
 
   const [rangeStored, setRangeStored] = useState<RangeSelection>(() =>
-    readJSON<RangeSelection>(STORAGE_KEYS.range, fullRange(dataset.snapshot), isRangeSelection),
+    readJSON<RangeSelection>(STORAGE_KEYS.range, fullRange(initialLib.dataset.snapshot), isRangeSelection),
   );
 
   const setRange = useCallback((next: RangeSelection) => {
@@ -368,64 +515,182 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }, 4600);
   }, []);
 
-  const importSnapshotFile = useCallback(
-    async (file: File): Promise<boolean> => {
-      if (file.size > MAX_SNAPSHOT_BYTES) {
-        setImportError({
-          fileName: file.name,
-          message: 'Import rejected — the file is larger than 10 MB. Your current data was not changed.',
-          details: [`${file.name} is ${(file.size / (1024 * 1024)).toFixed(1)} MB.`],
-        });
-        triggerFeedback('error');
-        return false;
-      }
-      let raw: unknown;
-      try {
-        const text = await file.text();
-        raw = JSON.parse(text);
-      } catch (err) {
-        setImportError({
-          fileName: file.name,
-          message: 'Import rejected — the file is not valid JSON. Your current data was not changed.',
-          details: [err instanceof Error ? err.message : String(err)],
-        });
-        triggerFeedback('error');
-        return false;
-      }
-      const result = loadManualSnapshot(raw, { fileName: file.name });
+  const applyFullRange = useCallback((snapshot: PulseSnapshot) => {
+    const next = fullRange(snapshot);
+    setRangeStored(next);
+    writeJSON(STORAGE_KEYS.range, next);
+  }, []);
+
+  const persistLibrary = useCallback(
+    (items: SnapshotRecord[], activeId: string | null): boolean =>
+      writeJSON(STORAGE_KEYS.snapshots, encodeSnapshotLibrary(activeId, items)),
+    [],
+  );
+
+  const commitSnapshot = useCallback(
+    (raw: unknown, fileName: string | null, nameOverride: string | null): boolean => {
+      const result = loadManualSnapshot(raw, { fileName });
       if (!result.ok || !result.payload) {
         setImportError({
-          fileName: file.name,
+          fileName: fileName ?? 'snapshot',
           message: result.error?.message ?? 'Import rejected. Your current data was not changed.',
           details: result.error?.details ?? [],
         });
         triggerFeedback('error');
         return false;
       }
+      if (snapshots.length >= MAX_SAVED_SNAPSHOTS) {
+        setImportError({
+          fileName: fileName ?? 'snapshot',
+          message: `Snapshot library is full (${MAX_SAVED_SNAPSHOTS} saved snapshots). Delete one in Settings before importing another.`,
+          details: [],
+        });
+        triggerFeedback('error');
+        return false;
+      }
       const payload = result.payload;
       const importedAt = payload.source.importedAt ?? new Date().toISOString();
-      const persisted = writeJSON(STORAGE_KEYS.snapshot, encodePersistedSnapshot(payload.snapshot, file.name, importedAt));
-      const source = persisted
-        ? payload.source
-        : {
-            ...payload.source,
-            description:
-              'A local snapshot file kept in memory for this tab only because browser storage is unavailable or full. Reloading clears it.',
-          };
+      const name = uniqueSnapshotName(nameOverride?.trim() || snapshotNameFrom(fileName), snapshots);
+      const id = 'snap-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 5);
+      const record: SnapshotRecord = { id, name, fileName: fileName ?? null, importedAt, snapshot: payload.snapshot };
+      const items = [...snapshots, record].slice(-MAX_SAVED_SNAPSHOTS);
+      const persisted = persistLibrary(items, id);
+      removeKey(STORAGE_KEYS.snapshot);
+      const source = persisted ? payload.source : { ...payload.source, description: SESSION_ONLY_NOTE };
+      setSnapshots(items);
+      setActiveSnapshotId(id);
       setDataset({ snapshot: payload.snapshot, meta: payload.meta, source });
       setImportError(null);
-      const nextRange = fullRange(payload.snapshot);
-      setRangeStored(nextRange);
-      writeJSON(STORAGE_KEYS.range, nextRange);
+      applyFullRange(payload.snapshot);
       pushToast(
         persisted
-          ? `Imported ${file.name} · ${payload.snapshot.scripts.length} scripts · saved in this browser`
-          : `Imported ${file.name} · ${payload.snapshot.scripts.length} scripts · kept for this tab only (browser storage unavailable or full)`,
+          ? `Imported ${fileName ?? name} - saved in snapshot library (${items.length})`
+          : `Imported ${fileName ?? name} - kept for this tab only (storage unavailable or full)`,
         persisted ? 'success' : 'warning',
       );
       return true;
     },
-    [pushToast],
+    [applyFullRange, persistLibrary, pushToast, snapshots],
+  );
+
+  const importSnapshotText = useCallback(
+    (text: string, fileName: string | null = null, name: string | null = null): boolean => {
+      const bytes = new Blob([text]).size;
+      if (bytes > MAX_SNAPSHOT_BYTES) {
+        setImportError({
+          fileName: fileName ?? 'snapshot',
+          message: 'Import rejected - the file is larger than 10 MB. Your current data was not changed.',
+          details: [`${fileName ?? 'This file'} is ${(bytes / (1024 * 1024)).toFixed(1)} MB.`],
+        });
+        triggerFeedback('error');
+        return false;
+      }
+      let raw: unknown;
+      try {
+        raw = JSON.parse(text);
+      } catch (err) {
+        setImportError({
+          fileName: fileName ?? 'snapshot',
+          message: 'Import rejected - the file is not valid JSON. Your current data was not changed.',
+          details: [err instanceof Error ? err.message : String(err)],
+        });
+        triggerFeedback('error');
+        return false;
+      }
+      return commitSnapshot(raw, fileName, name);
+    },
+    [commitSnapshot],
+  );
+
+  const importSnapshotFile = useCallback(
+    async (file: File): Promise<boolean> => {
+      if (file.size > MAX_SNAPSHOT_BYTES) {
+        setImportError({
+          fileName: file.name,
+          message: 'Import rejected - the file is larger than 10 MB. Your current data was not changed.',
+          details: [`${file.name} is ${(file.size / (1024 * 1024)).toFixed(1)} MB.`],
+        });
+        triggerFeedback('error');
+        return false;
+      }
+      let text: string;
+      try {
+        text = await file.text();
+      } catch (err) {
+        setImportError({
+          fileName: file.name,
+          message: 'Import rejected - the file could not be read. Your current data was not changed.',
+          details: [err instanceof Error ? err.message : String(err)],
+        });
+        triggerFeedback('error');
+        return false;
+      }
+      return importSnapshotText(text, file.name, null);
+    },
+    [importSnapshotText],
+  );
+
+  const activateSnapshot = useCallback(
+    (id: string) => {
+      const record = snapshots.find((s) => s.id === id);
+      if (!record) return;
+      const ds = datasetFromRecord(record);
+      if (!ds) {
+        pushToast('That snapshot could not be loaded', 'error');
+        return;
+      }
+      const persisted = persistLibrary(snapshots, id);
+      setDataset(persisted ? ds : { ...ds, source: { ...ds.source, description: SESSION_ONLY_NOTE } });
+      setActiveSnapshotId(id);
+      setImportError(null);
+      applyFullRange(ds.snapshot);
+      pushToast(`Switched to ${record.name}`, 'success');
+    },
+    [applyFullRange, persistLibrary, pushToast, snapshots],
+  );
+
+  const renameSnapshot = useCallback(
+    (id: string, name: string) => {
+      const clean = name.trim().slice(0, 40);
+      if (!clean || !snapshots.some((s) => s.id === id)) return;
+      const next = snapshots.map((s) => (s.id === id ? { ...s, name: clean } : s));
+      setSnapshots(next);
+      persistLibrary(next, activeSnapshotId);
+      pushToast('Snapshot renamed', 'success');
+    },
+    [activeSnapshotId, persistLibrary, pushToast, snapshots],
+  );
+
+  const deleteSnapshot = useCallback(
+    (id: string) => {
+      const target = snapshots.find((s) => s.id === id);
+      if (!target) return;
+      const next = snapshots.filter((s) => s.id !== id);
+      setSnapshots(next);
+      setImportError(null);
+      if (activeSnapshotId === id) {
+        const fallback = next.at(-1) ?? null;
+        const ds = fallback ? datasetFromRecord(fallback) : null;
+        if (fallback && ds) {
+          const persisted = persistLibrary(next, fallback.id);
+          setActiveSnapshotId(fallback.id);
+          setDataset(persisted ? ds : { ...ds, source: { ...ds.source, description: SESSION_ONLY_NOTE } });
+          applyFullRange(ds.snapshot);
+          pushToast(`Deleted ${target.name} - switched to ${fallback.name}`, 'info');
+          return;
+        }
+        const demo = demoDataset();
+        persistLibrary(next, null);
+        setActiveSnapshotId(null);
+        setDataset(demo);
+        applyFullRange(demo.snapshot);
+        pushToast(`Deleted ${target.name} - back to demo data`, 'info');
+        return;
+      }
+      persistLibrary(next, activeSnapshotId);
+      pushToast(`Deleted ${target.name}`, 'info');
+    },
+    [activeSnapshotId, applyFullRange, persistLibrary, pushToast, snapshots],
   );
 
   const exportSnapshot = useCallback(() => {
@@ -437,14 +702,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const resetToDemo = useCallback(() => {
     const next = demoDataset();
-    removeKey(STORAGE_KEYS.snapshot);
     setDataset(next);
+    setActiveSnapshotId(null);
     setImportError(null);
-    const r = fullRange(next.snapshot);
-    setRangeStored(r);
-    writeJSON(STORAGE_KEYS.range, r);
-    pushToast('Restored the built-in demo dataset and removed the saved snapshot', 'info');
-  }, [pushToast]);
+    applyFullRange(next.snapshot);
+    persistLibrary(snapshots, null);
+    pushToast('Switched to the built-in demo dataset - saved snapshots stay in your library', 'info');
+  }, [applyFullRange, persistLibrary, pushToast, snapshots]);
 
   /* --------------------------- local user data ---------------------------- */
   const [notes, setNotes] = useState<Record<string, string>>(() =>
@@ -577,6 +841,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setImportError(null);
     const demoRange = fullRange(next.snapshot);
     setRangeStored(demoRange);
+    setSnapshots([]);
+    setActiveSnapshotId(null);
     setNotes({});
     setFavorites([]);
     setAcks({});
@@ -587,7 +853,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setSelectedMeterState('workers-requests');
     setFeedbackState(setFeedbackPrefs({ ...DEFAULT_FEEDBACK }));
     removeKey(STORAGE_KEYS.feedback);
-    pushToast('Cleared all local data, including any saved snapshot', 'info');
+    setCustomThemes([]);
+    setThemePrefState(DEFAULT_THEME);
+    setAlertPrefsState({ ...DEFAULT_ALERT_PREFS });
+    setReduceMotionState(false);
+    pushToast('Cleared all local data, including snapshots, custom themes and preferences', 'info');
   }, [pushToast]);
 
   /* --------------------------------- ui ----------------------------------- */
@@ -609,6 +879,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     resolvedTheme,
     setThemePref,
     toggleTheme,
+    customThemes,
+    saveCustomTheme,
+    deleteCustomTheme,
     sidebarCollapsed,
     toggleSidebar,
     isMobile,
@@ -624,8 +897,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     importError,
     dismissImportError,
     importSnapshotFile,
+    importSnapshotText,
     exportSnapshot,
     resetToDemo,
+    snapshots,
+    activeSnapshotId,
+    activateSnapshot,
+    renameSnapshot,
+    deleteSnapshot,
     notes,
     setNote,
     favorites,
@@ -650,6 +929,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     tourOpen,
     openTour,
     closeTour,
+    reduceMotion,
+    setReduceMotion,
+    alertPrefs,
+    setAlertPrefs,
     paletteOpen,
     setPaletteOpen,
     notificationsOpen,

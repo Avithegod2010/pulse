@@ -26,6 +26,7 @@ import { useApp } from '../state/AppContext';
 import { useElementWidth } from '../hooks/useMediaQuery';
 import { copyToClipboard } from '../hooks/download';
 import { CodeBlock } from '../components/ui/CodeBlock';
+import { ReportMenu } from '../components/ReportMenu';
 import { ActionMenu, MenuSelect } from '../components/ui/Menu';
 import { ProjectGlyph } from '../components/icons/Glyphs';
 import { Badge, Button, CopyButton, EmptyState, Segmented, cx } from '../components/ui/Ui';
@@ -221,6 +222,7 @@ export function ProjectDetailPage({ route }: { route: ProjectRoute }) {
           </div>
         </div>
         <div className="pd-head-actions">
+          <ReportMenu projectId={project.id} ariaLabel="Export project report" tip="Export project report (Markdown or CSV)" />
           {visitable && siteUrl ? (
             <a className="btn btn-primary" href={siteUrl} target="_blank" rel="noreferrer noopener">
               <span className="btn-icon">

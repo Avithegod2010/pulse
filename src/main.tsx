@@ -14,6 +14,7 @@ import './styles/usage.css';
 import './styles/incidents.css';
 import './styles/connections.css';
 import './styles/polish.css';
+import './styles/features.css';
 import App from './App';
 
 createRoot(document.getElementById('root') as HTMLElement).render(

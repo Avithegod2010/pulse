@@ -144,7 +144,9 @@ export function isThemePref(value: unknown): value is ThemePref {
 /** The concrete theme id for a preference (System follows the device scheme). */
 export function resolveThemeId(pref: ThemePref, systemDark: boolean): ThemeId {
   if (pref === 'system') return systemDark ? 'dark' : 'light';
-  return pref;
+  if (isThemeId(pref)) return pref;
+  // Custom studio preferences are resolved by AppContext; fall back safely here.
+  return systemDark ? 'dark' : 'light';
 }
 
 export function getThemeDef(id: ThemeId): ThemeDef {

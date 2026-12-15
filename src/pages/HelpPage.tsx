@@ -265,7 +265,7 @@ export function HelpPage() {
         </details>
         <details>
           <summary>How do I change the look or feedback?</summary>
-          <p>Open <a className="link-inline" href="#/connections">Connections &amp; settings</a> to pick from eight complete themes (plus System) and adjust sound or touch feedback. On a phone, the gear button in the top bar opens the same controls in a sheet you can swipe down to close.</p>
+          <p>Open <a className="link-inline" href="#/connections">Connections &amp; settings</a> for themes, sound, touch feedback, reduce motion and the snapshot library. <a className="link-inline" href="#/alerts">Smart alerts</a> handles thresholds, quiet hours and test notifications. On a phone, the gear button in the top bar opens the same controls in a sheet you can swipe down to close.</p>
         </details>
       </section>
 

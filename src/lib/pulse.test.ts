@@ -20,8 +20,12 @@ import { describeSource, isSnapshotStale } from './sources';
 import { parseSnapshot, serializeSnapshot, snapshotFileName } from './snapshot';
 import { sanitizeLogLines, sanitizeText } from './sanitize';
 import { loadManualSnapshot } from './providers/manualSnapshotAdapter';
-import { decodePersistedSnapshot, encodePersistedSnapshot, isThemePref, PERSISTED_SNAPSHOT_VERSION } from './storage';
+import { decodePersistedSnapshot, decodeSnapshotLibrary, encodePersistedSnapshot, encodeSnapshotLibrary, isThemePref, MAX_SAVED_SNAPSHOTS, PERSISTED_SNAPSHOT_VERSION } from './storage';
 import { DEFAULT_FEEDBACK, getFeedbackPrefs, setFeedbackPrefs, triggerFeedback } from './feedback';
+import { buildCustomPalette, contrast, defaultDraft, draftFromPreset, exportThemeFile, parseThemeFile, sanitizeCustomThemes } from './customThemes';
+import { collectSmartAlerts, DEFAULT_ALERT_PREFS, isAlertMutedDuringQuiet, isQuietHours, sanitizeAlertPrefs } from './alerts';
+import { forecastMeter } from './forecast';
+import { reportCsv, reportFilename, reportMarkdown } from './report';
 import { DEFAULT_THEME, getThemeDef, resolveThemeId, THEMES } from './themes';
 import { demoProvider } from './providers/demoProvider';
 import { probeLiveAdapter, LIVE_SNAPSHOT_ENDPOINT } from './providers/cloudflareWorkerProvider';
@@ -677,5 +681,178 @@ describe('theme presets', () => {
     }
     expect(isThemePref('neon')).toBe(false);
     expect(isThemePref(null)).toBe(false);
+  });
+});
+
+describe('custom theme studio', () => {
+  it('builds a complete, contrast-safe palette from a draft', () => {
+    const draft = defaultDraft();
+    const pal = buildCustomPalette(draft);
+    expect(pal.mode).toBe('dark');
+    expect(pal.vars['--accent']).toBe('#FF780D');
+    expect(pal.vars['--panel']).not.toBe(pal.vars['--bg']);
+    expect(pal.vars['--text']).not.toBe(pal.vars['--bg']);
+    const light = buildCustomPalette({ base: 'sand', mode: 'light', surface: '#fbf5ea', accent: '#e11d48' });
+    expect(light.mode).toBe('light');
+    expect(light.vars['--bg']).toBe('#FBF5EA');
+    expect(contrast(light.text, light.panel)).toBeGreaterThanOrEqual(7);
+    expect(contrast(light.accentText, light.panel)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(light.vars['--muted'], light.panel)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(light.vars['--accent-contrast'], '#E11D48')).toBeGreaterThanOrEqual(3);
+    expect(buildCustomPalette({ ...draft, surface: 'not-a-colour' as string }).vars['--bg']).toBe('#101113');
+  });
+
+  it('validates, exports and imports shareable theme JSON', () => {
+    const draft = draftFromPreset('ocean');
+    expect(draft.base).toBe('ocean');
+    expect(draft.mode).toBe('dark');
+    expect(draft.surface).toBe('#07131C');
+    const json = JSON.parse(exportThemeFile({ ...draft, name: 'Lagoon' }));
+    expect(json).toMatchObject({ version: 1, name: 'Lagoon', base: 'ocean', mode: 'dark' });
+    const parsed = parseThemeFile(json);
+    expect(parsed.ok).toBe(true);
+    expect(parsed.draft?.name).toBe('Lagoon');
+    expect(parseThemeFile({ version: 2, name: 'x', base: 'dark', mode: 'dark', surface: '#101113', accent: '#FF780D' }).ok).toBe(false);
+    expect(parseThemeFile({ version: 1, name: '', base: 'dark', mode: 'dark', surface: '#101113', accent: '#FF780D' }).ok).toBe(false);
+    expect(parseThemeFile({ version: 1, name: 'x', base: 'nope', mode: 'dark', surface: '#101113', accent: '#FF780D' }).ok).toBe(false);
+    expect(parseThemeFile({ version: 1, name: 'x', base: 'dark', mode: 'dark', surface: 'red', accent: '#FF780D' }).ok).toBe(false);
+  });
+
+  it('sanitises stored custom themes and drops malformed entries', () => {
+    const good = { id: 'ct-1', name: 'My Theme', base: 'sand', mode: 'light', surface: '#fbf5ea', accent: '#0f766e', createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' };
+    const out = sanitizeCustomThemes([good, { ...good, id: 'BAD ID' }, { ...good, id: 'ct-2', mode: 'sepia' }, { ...good, id: 'ct-1' }, 'nope']);
+    expect(out).toHaveLength(1);
+    expect(out[0].id).toBe('ct-1');
+    expect(out[0].surface).toBe('#FBF5EA');
+    expect(sanitizeCustomThemes('nope')).toEqual([]);
+  });
+});
+
+describe('smart alerts', () => {
+  it('collects threshold and incident alerts from the demo snapshot', () => {
+    const { model } = demoModel();
+    const alerts = collectSmartAlerts(model);
+    expect(alerts.some((a) => a.id === 'meter:kv-writes:warning' && a.severity === 'warning' && a.percent != null && a.percent >= 80)).toBe(true);
+    expect(alerts.some((a) => a.kind === 'incident' && a.severity === 'critical' && a.projectId === 'portfolio')).toBe(true);
+    expect(alerts.some((a) => a.kind === 'incident' && a.projectName === 'Peek' && /KV writes/.test(a.title))).toBe(false);
+    expect(alerts[0].severity).toBe('critical');
+  });
+
+  it('handles quiet-hours windows that wrap past midnight and project muting', () => {
+    const prefs = { ...DEFAULT_ALERT_PREFS, quietHoursEnabled: true, quietStart: '22:00', quietEnd: '07:00', mutedProjects: ['portfolio'] };
+    expect(isQuietHours(prefs, new Date(2026, 11, 15, 23, 30))).toBe(true);
+    expect(isQuietHours(prefs, new Date(2026, 11, 16, 6, 59))).toBe(true);
+    expect(isQuietHours(prefs, new Date(2026, 11, 16, 7, 0))).toBe(false);
+    expect(isQuietHours(prefs, new Date(2026, 11, 16, 12, 0))).toBe(false);
+    const { model } = demoModel();
+    const alerts = collectSmartAlerts(model);
+    const portfolioAlert = alerts.find((a) => a.kind === 'incident' && a.projectId === 'portfolio')!;
+    const meterAlert = alerts.find((a) => a.kind === 'meter')!;
+    expect(isAlertMutedDuringQuiet(portfolioAlert, prefs, new Date(2026, 11, 15, 23, 30))).toBe(true);
+    expect(isAlertMutedDuringQuiet(portfolioAlert, prefs, new Date(2026, 11, 16, 12, 0))).toBe(false);
+    expect(isAlertMutedDuringQuiet(meterAlert, prefs, new Date(2026, 11, 15, 23, 30))).toBe(false);
+    expect(sanitizeAlertPrefs({ quietStart: '99:99', quietEnd: 'nope', mutedProjects: ['a', 'a', 5] })).toMatchObject({ quietStart: '22:00', quietEnd: '07:00', mutedProjects: ['a'] });
+  });
+});
+
+describe('usage forecasts', () => {
+  it('projects daily meters and estimates when the limit would be reached', () => {
+    const { model } = demoModel();
+    const kvWrites = model.latestMeters.find((m) => m.id === 'kv-writes')!;
+    const f = forecastMeter(kvWrites);
+    expect(f.available).toBe(true);
+    expect(f.projected).toBeGreaterThan(0);
+    expect(f.projectedPercent).not.toBeNull();
+    expect(f.hitDate).not.toBeNull();
+    expect(f.detail).toContain('Next day projects');
+    expect(f.basis).toContain('Linear trend across 7 daily points');
+  });
+
+  it('projects monthly builds to month end and keeps unavailable meters honest', () => {
+    const { model } = demoModel();
+    const builds = model.latestMeters.find((m) => m.id === 'builds')!;
+    const fb = forecastMeter(builds);
+    expect(fb.available).toBe(true);
+    expect(fb.projected).not.toBeNull();
+    expect(fb.detail).toContain('month-end total');
+    const d1 = model.latestMeters.find((m) => m.id === 'd1-storage')!;
+    const fd = forecastMeter(d1);
+    expect(fd.available).toBe(false);
+    expect(fd.detail).toContain('point-in-time');
+    const zero = model.latestMeters.find((m) => m.id === 'kv-deletes')!;
+    expect(forecastMeter(zero).headline).toBe('No usage to project');
+  });
+
+  it('refuses to forecast an imported snapshot without limits', () => {
+    const snap = snapshotFrom(minimalSnapshot());
+    const imported = importModel(snap);
+    const requests = imported.model.meters.find((m) => m.id === 'workers-requests')!;
+    const f = forecastMeter(requests);
+    expect(f.available).toBe(false);
+    expect(f.detail.toLowerCase()).toContain('do not include limits');
+  });
+});
+
+describe('reports', () => {
+  it('builds a workspace Markdown report with summary, attention, usage and incidents', () => {
+    const { model } = demoModel();
+    const md = reportMarkdown(model, { generatedAt: NOW, sourceName: 'Demo data' });
+    expect(md).toContain('# Pulse workspace report');
+    expect(md).toContain('## Summary');
+    expect(md).toContain('## Needs attention');
+    expect(md).toContain('## Usage & limits (latest cycle)');
+    expect(md).toContain('| Workers requests |');
+    expect(md).toContain('## Open incidents');
+    expect(md).toContain('93,630');
+  });
+
+  it('builds a project Markdown report scoped to that project', () => {
+    const { model } = demoModel();
+    const md = reportMarkdown(model, { projectId: 'portfolio', generatedAt: NOW });
+    expect(md).toContain('# Pulse project report');
+    expect(md).toContain('Portfolio');
+    expect(md).toContain('## Resources');
+    expect(md).toContain('portfolio-web');
+    expect(md).toContain('## Recent deployments');
+    expect(md).toContain('## Incidents');
+    expect(md).not.toContain('## Usage & limits (latest cycle)');
+    expect(reportFilename(model, { projectId: 'portfolio' }, 'md')).toBe('pulse-portfolio-report-2026-12-13.md');
+  });
+
+  it('builds CSV with a header, meter rows and proper escaping', () => {
+    const { model } = demoModel();
+    const csv = reportCsv(model, { generatedAt: NOW });
+    expect(csv.startsWith('section,item,metric,value,unit,status')).toBe(true);
+    expect(csv).toContain('meter,Workers requests,used,16120,requests,');
+    expect(csv).toContain('project,Portfolio,health,Degraded');
+    const pCsv = reportCsv(model, { projectId: 'portfolio', generatedAt: NOW });
+    expect(pCsv).toContain('resource,portfolio-web,type,Worker');
+    expect(reportFilename(model, {}, 'csv')).toBe('pulse-workspace-report-2026-12-13.csv');
+  });
+});
+
+describe('named snapshot library', () => {
+  const snapA = snapshotFrom(minimalSnapshot());
+  const snapB = snapshotFrom({ ...minimalSnapshot(), scripts: ['peek-api'], w: [{ dimensions: { date: '2026-12-07', scriptName: 'peek-api' }, sum: { requests: 5, errors: 0 } }] });
+  const itemA = { id: 'snap-a', name: 'Winter week', fileName: 'winter-week.json', importedAt: '2026-12-15T09:00:00.000Z', snapshot: snapA };
+  const itemB = { id: 'snap-b', name: 'Launch week', fileName: null, importedAt: '2026-12-15T10:00:00.000Z', snapshot: snapB };
+
+  it('round-trips a v2 snapshot library', () => {
+    const lib = decodeSnapshotLibrary(JSON.parse(JSON.stringify(encodeSnapshotLibrary('snap-b', [itemA, itemB]))));
+    expect(lib).not.toBeNull();
+    expect(lib?.v).toBe(2);
+    expect(lib?.activeId).toBe('snap-b');
+    expect(lib?.items.map((x) => x.id)).toEqual(['snap-a', 'snap-b']);
+    expect(lib?.items[1].snapshot.scripts).toEqual(['peek-api']);
+  });
+
+  it('falls back to demo when activeId is missing and skips malformed items', () => {
+    const lib = decodeSnapshotLibrary({ v: 2, activeId: 'missing', items: [itemA, { ...itemB, id: 'BAD ID' }, { ...itemB, id: 'snap-c', snapshot: { start: 'nope' } }] });
+    expect(lib?.activeId).toBeNull();
+    expect(lib?.items.map((x) => x.id)).toEqual(['snap-a']);
+    expect(decodeSnapshotLibrary({ v: 1, items: [] })).toBeNull();
+    expect(decodeSnapshotLibrary(null)).toBeNull();
+    expect(decodeSnapshotLibrary('nope')).toBeNull();
+    expect(MAX_SAVED_SNAPSHOTS).toBe(20);
   });
 });

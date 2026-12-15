@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "name": "Matcha Latte",
+  "base": "sand",
+  "mode": "light",
+  "surface": "#F4F1E8",
+  "accent": "#4D7C0F"
+}

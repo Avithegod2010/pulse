@@ -22,6 +22,10 @@ export const STORAGE_KEYS = {
   usageMeter: 'pulse.v1.usageMeter',
   feedback: 'pulse.v1.feedback',
   onboarded: 'pulse.v1.onboarded',
+  snapshots: 'pulse.v1.snapshots',
+  customThemes: 'pulse.v1.customThemes',
+  alertPrefs: 'pulse.v1.alertPrefs',
+  reduceMotion: 'pulse.v1.reduceMotion',
 } as const;
 
 function getStore(): Storage | null {
@@ -88,6 +92,8 @@ export function clearPulseLocal(): string[] {
 /* ------------------------------ validators ------------------------------- */
 
 export function isThemePref(v: unknown): v is ThemePref {
+  if (typeof v !== 'string') return false;
+  if (v.startsWith('custom:')) return /^custom:[a-z0-9-]{1,48}$/.test(v);
   return (
     v === 'dark' ||
     v === 'light' ||
@@ -164,4 +170,61 @@ export function decodePersistedSnapshot(raw: unknown): DecodedPersistedSnapshot 
   if (!parsed.ok || !parsed.snapshot) return null;
   const fileName = typeof r.fileName === 'string' && r.fileName.trim().length > 0 ? r.fileName.trim().slice(0, 200) : null;
   return { fileName, importedAt: r.importedAt, snapshot: parsed.snapshot };
+}
+
+
+/* ---------------------- multiple named snapshots (v2) --------------------- */
+
+export const SNAPSHOT_LIBRARY_VERSION = 2 as const;
+export const MAX_SAVED_SNAPSHOTS = 20;
+
+export interface SnapshotRecord {
+  id: string;
+  name: string;
+  fileName: string | null;
+  importedAt: string;
+  snapshot: PulseSnapshot;
+}
+
+export interface SnapshotLibrary {
+  v: typeof SNAPSHOT_LIBRARY_VERSION;
+  activeId: string | null;
+  items: SnapshotRecord[];
+}
+
+export function encodeSnapshotLibrary(activeId: string | null, items: SnapshotRecord[]): SnapshotLibrary {
+  return {
+    v: SNAPSHOT_LIBRARY_VERSION,
+    activeId: activeId && items.some((x) => x.id === activeId) ? activeId : null,
+    items: items.slice(0, MAX_SAVED_SNAPSHOTS),
+  };
+}
+
+/**
+ * Validate a stored snapshot library. Malformed entries are skipped instead of
+ * breaking startup; the active id falls back to null (demo) when missing.
+ */
+export function decodeSnapshotLibrary(raw: unknown): SnapshotLibrary | null {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null;
+  const r = raw as Record<string, unknown>;
+  if (r.v !== SNAPSHOT_LIBRARY_VERSION || !Array.isArray(r.items)) return null;
+  const items: SnapshotRecord[] = [];
+  const seen = new Set<string>();
+  for (const item of r.items) {
+    if (typeof item !== 'object' || item === null) continue;
+    const it = item as Record<string, unknown>;
+    const id = typeof it.id === 'string' && /^[a-z0-9-]{1,48}$/.test(it.id) ? it.id : null;
+    const name = typeof it.name === 'string' ? it.name.trim().slice(0, 40) : '';
+    const importedAt = typeof it.importedAt === 'string' && !Number.isNaN(Date.parse(it.importedAt)) ? it.importedAt : null;
+    if (!id || !name || !importedAt || seen.has(id)) continue;
+    const parsed = parseSnapshot(it.snapshot);
+    if (!parsed.ok || !parsed.snapshot) continue;
+    seen.add(id);
+    const fileName = typeof it.fileName === 'string' && it.fileName.trim().length > 0 ? it.fileName.trim().slice(0, 200) : null;
+    items.push({ id, name, fileName, importedAt, snapshot: parsed.snapshot });
+    if (items.length >= MAX_SAVED_SNAPSHOTS) break;
+  }
+  if (items.length === 0) return { v: SNAPSHOT_LIBRARY_VERSION, activeId: null, items: [] };
+  const activeId = typeof r.activeId === 'string' && items.some((x) => x.id === r.activeId) ? r.activeId : null;
+  return { v: SNAPSHOT_LIBRARY_VERSION, activeId, items };
 }

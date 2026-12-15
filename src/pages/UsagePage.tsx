@@ -13,6 +13,7 @@ import {
 import { useApp } from '../state/AppContext';
 import { Modal } from '../components/ui/Modal';
 import { MeterGlyph } from '../components/ui/MeterGlyph';
+import { MeterForecastCard } from '../components/MeterForecastCard';
 import { ProviderGlyph } from '../components/icons/Glyphs';
 import { Badge, MeterBar, cx, meterTone } from '../components/ui/Ui';
 import { BarChart, type BarDatum } from '../components/charts/MiniCharts';
@@ -297,6 +298,7 @@ export function UsagePage({ route }: { route: UsageRoute }) {
                     <dd>{active.source}</dd>
                   </div>
                 </dl>
+                <MeterForecastCard meter={active} windowEndDate={model.window.endDate} />
                 {active.note && <p className="usage-detail-note">{active.note}</p>}
               </section>
             )}
@@ -488,6 +490,7 @@ export function UsagePage({ route }: { route: UsageRoute }) {
                 <dd>{active.source}</dd>
               </div>
             </dl>
+            <MeterForecastCard meter={active} windowEndDate={model.window.endDate} />
             {active.note && <p className="usage-detail-note">{active.note}</p>}
           </div>
         </Modal>

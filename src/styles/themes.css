@@ -521,3 +521,43 @@
   --tip-text: var(--text);
   --tip-muted: var(--muted);
 }
+
+/* Custom studio themes: core tokens are set inline on :root by customThemes.ts,
+   these derived tokens keep charts, tints and tooltips coherent with them. */
+:root[data-theme-id='custom'] {
+  --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
+  --accent-soft-2: color-mix(in srgb, var(--accent) 24%, transparent);
+  --accent-border: color-mix(in srgb, var(--accent) 46%, transparent);
+  --alert-bg: linear-gradient(135deg, color-mix(in srgb, var(--accent) 18%, transparent), color-mix(in srgb, var(--accent) 5%, transparent));
+  --alert-bg-solid: color-mix(in srgb, var(--accent) 11%, var(--panel));
+  --alert-border: color-mix(in srgb, var(--accent) 44%, transparent);
+  --nav-active-bg: color-mix(in srgb, var(--accent) 16%, transparent);
+  --success-bg: color-mix(in srgb, var(--success) 14%, transparent);
+  --success-border: color-mix(in srgb, var(--success) 32%, transparent);
+  --warning-bg: color-mix(in srgb, var(--warning) 15%, transparent);
+  --warning-border: color-mix(in srgb, var(--warning) 34%, transparent);
+  --danger-bg: color-mix(in srgb, var(--danger) 14%, transparent);
+  --danger-border: color-mix(in srgb, var(--danger) 34%, transparent);
+  --info-bg: color-mix(in srgb, var(--info) 14%, transparent);
+  --info-border: color-mix(in srgb, var(--info) 32%, transparent);
+  --purple-bg: color-mix(in srgb, var(--purple) 15%, transparent);
+  --yellow-soft: color-mix(in srgb, var(--warning) 16%, transparent);
+  --danger-solid: var(--danger);
+  --danger-solid-text: var(--panel);
+  --mark-color: var(--accent);
+  --chart-line: var(--accent);
+  --chart-grid: var(--border);
+  --chart-tick: var(--muted);
+  --chart-label: var(--text);
+  --chart-crosshair: color-mix(in srgb, var(--accent) 58%, transparent);
+  --chart-fill-top: color-mix(in srgb, var(--accent) 32%, transparent);
+  --chart-fill-bottom: color-mix(in srgb, var(--accent) 1.5%, transparent);
+  --spark-fill-top: color-mix(in srgb, var(--accent) 28%, transparent);
+  --accent-bar: color-mix(in srgb, var(--accent) 42%, transparent);
+  --warning-bar: color-mix(in srgb, var(--warning) 45%, transparent);
+  --danger-bar: color-mix(in srgb, var(--danger) 55%, transparent);
+  --tip-bg: var(--panel-2);
+  --tip-border: var(--accent);
+  --tip-text: var(--text);
+  --tip-muted: var(--muted);
+}

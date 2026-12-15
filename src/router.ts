@@ -11,6 +11,7 @@ export type Route =
   | { name: 'usage'; meter: string | null }
   | { name: 'incidents'; filter: IncidentFilter; id: string | null }
   | { name: 'connections'; section: string | null }
+  | { name: 'alerts' }
   | { name: 'help' }
   | { name: 'notFound' };
 
@@ -43,6 +44,8 @@ export function parseRoute(hash: string): Route {
     }
     case 'connections':
       return { name: 'connections', section: q.get('section') };
+    case 'alerts':
+      return { name: 'alerts' };
     case 'help':
       return { name: 'help' };
     default:
