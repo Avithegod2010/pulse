@@ -18,12 +18,12 @@ import {
   Settings,
   Sun,
   TriangleAlert,
-  Monitor,
   Volume2,
   X,
 } from 'lucide-react';
 import { Modal } from '../ui/Modal';
-import { Kbd, Segmented, cx } from '../ui/Ui';
+import { Kbd, cx } from '../ui/Ui';
+import { ThemePicker } from '../ThemePicker';
 import { useDismiss } from '../../hooks/useDismiss';
 import { useApp } from '../../state/AppContext';
 import {
@@ -34,7 +34,6 @@ import {
 } from '../../router';
 import { ProjectGlyph, ResourceGlyph } from '../icons/Glyphs';
 import { envLabel } from '../../lib/derive';
-import type { ThemePref } from '../../lib/types';
 import { triggerFeedback } from '../../lib/feedback';
 
 /* ----------------------------- Notifications ------------------------------ */
@@ -359,7 +358,7 @@ export function CommandPalette() {
 
 export function MoreSheet() {
   const app = useApp();
-  const { moreOpen, setMoreOpen, themePref, setThemePref, exportSnapshot, source, dataMode, feedback, setFeedback } = app;
+  const { moreOpen, setMoreOpen, exportSnapshot, source, dataMode, feedback, setFeedback } = app;
   const close = () => setMoreOpen(false);
   const go = (href: string) => {
     close();
@@ -376,6 +375,7 @@ export function MoreSheet() {
           <X size={18} aria-hidden="true" />
         </button>
       </div>
+      <p className="sheet-hint">Swipe down to close</p>
       <div className="sheet-body">
         <div className="sheet-section">
           <div className="sheet-label">Navigate</div>
@@ -442,16 +442,7 @@ export function MoreSheet() {
         </div>
         <div className="sheet-section">
           <div className="sheet-label">Appearance</div>
-          <Segmented<ThemePref>
-            ariaLabel="Theme preference"
-            value={themePref}
-            onChange={setThemePref}
-            options={[
-              { value: 'light', label: 'Light', icon: <Sun size={15} aria-hidden="true" /> },
-              { value: 'dark', label: 'Dark', icon: <Moon size={15} aria-hidden="true" /> },
-              { value: 'system', label: 'System', icon: <Monitor size={15} aria-hidden="true" /> },
-            ]}
-          />
+          <ThemePicker compact />
         </div>
         <div className="sheet-section">
           <div className="sheet-label">Data</div>

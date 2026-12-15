@@ -35,6 +35,17 @@ const scenarios = [
   { name: 'x-light-mobile-connections', hash: '#/connections', theme: 'light', width: 390, height: 844, mobile: true },
   { name: 'x-light-mobile-project', hash: '#/projects/portfolio', theme: 'light', width: 390, height: 844, mobile: true },
   { name: 'x-dark-mobile-project', hash: '#/projects/portfolio', theme: 'dark', width: 390, height: 844, mobile: true },
+  { name: 'x-theme-ocean-mobile', hash: '#/', theme: 'ocean', width: 390, height: 844, mobile: true },
+  { name: 'x-theme-forest-mobile', hash: '#/', theme: 'forest', width: 390, height: 844, mobile: true },
+  { name: 'x-theme-ember-mobile', hash: '#/usage', theme: 'ember', width: 390, height: 844, mobile: true },
+  { name: 'x-theme-plum-mobile', hash: '#/incidents', theme: 'plum', width: 390, height: 844, mobile: true },
+  { name: 'x-theme-sand-mobile', hash: '#/', theme: 'sand', width: 390, height: 844, mobile: true },
+  { name: 'x-theme-paper-mobile', hash: '#/projects', theme: 'paper', width: 390, height: 844, mobile: true },
+  { name: 'x-theme-ocean-desktop', hash: '#/', theme: 'ocean', width: 1536, height: 1024 },
+  { name: 'x-theme-sand-desktop', hash: '#/', theme: 'sand', width: 1536, height: 1024 },
+  { name: 'x-theme-ocean-connections', hash: '#/connections', theme: 'ocean', width: 1536, height: 1024, fullPage: true },
+  { name: 'x-theme-forest-sheet', hash: '#/', theme: 'forest', width: 390, height: 844, mobile: true, openSheet: true },
+  { name: 'x-theme-plum-mobile-settings', hash: '#/connections', theme: 'plum', width: 390, height: 844, mobile: true },
 ];
 
 const filter = process.argv[2];
@@ -65,7 +76,12 @@ for (const sc of scenarios) {
     await page.waitForTimeout(350);
     await page.goto(BASE + '/' + sc.hash, { waitUntil: 'load' });
   }
-  await page.waitForTimeout(450);
+  if (sc.openSheet) {
+    await page.locator('.mobile-header button[aria-label="Menu and settings"]').click();
+    await page.waitForTimeout(450);
+  } else {
+    await page.waitForTimeout(450);
+  }
   await page.screenshot({ path: path.join(outDir, sc.name + '.png'), fullPage: Boolean(sc.fullPage) });
   console.log(sc.name, 'errors:', errors.length, errors.slice(0, 2).join(' | '));
   await context.close();

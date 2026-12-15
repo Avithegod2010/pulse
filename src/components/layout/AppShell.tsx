@@ -16,7 +16,6 @@ import {
   Settings,
   Sun,
   TriangleAlert,
-  Monitor,
   ArrowRight,
 } from 'lucide-react';
 import { useDismiss } from '../../hooks/useDismiss';
@@ -24,10 +23,10 @@ import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useApp } from '../../state/AppContext';
 import { navigate, routeKey, type Route } from '../../router';
 import { PulseMark, WorkspaceCloud } from '../icons/Glyphs';
-import { Kbd, Segmented, TipButton, cx } from '../ui/Ui';
+import { Kbd, TipButton, cx } from '../ui/Ui';
+import { ThemePicker } from '../ThemePicker';
 import { formatRangeLabel } from './formatHelpers';
 import { CommandPalette, MobileNotificationsPanel, MoreSheet, NotificationsAnchor, Toasts } from './Overlays';
-import type { ThemePref } from '../../lib/types';
 import type { WorkspaceModel } from '../../lib/derive';
 import { TAP_FEEDBACK_SELECTOR, primeFeedbackAudio, triggerFeedback } from '../../lib/feedback';
 
@@ -117,7 +116,7 @@ function WorkspaceSwitcher() {
 }
 
 function ProfileMenu({ collapsed }: { collapsed: boolean }) {
-  const { themePref, setThemePref, meta, resolvedTheme } = useApp();
+  const { meta, resolvedTheme } = useApp();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useDismiss(ref, open, () => setOpen(false));
@@ -157,16 +156,7 @@ function ProfileMenu({ collapsed }: { collapsed: boolean }) {
             </div>
           </div>
           <div className="popover-label">Theme</div>
-          <Segmented<ThemePref>
-            ariaLabel="Theme preference"
-            value={themePref}
-            onChange={setThemePref}
-            options={[
-              { value: 'light', label: 'Light', icon: <Sun size={14} aria-hidden="true" /> },
-              { value: 'dark', label: 'Dark', icon: <Moon size={14} aria-hidden="true" /> },
-              { value: 'system', label: 'System', icon: <Monitor size={14} aria-hidden="true" /> },
-            ]}
-          />
+          <ThemePicker compact />
           <div className="popover-sep" />
           <a
             href="#/connections"

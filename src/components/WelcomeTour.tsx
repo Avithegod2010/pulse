@@ -57,7 +57,7 @@ const STEPS: TourStep[] = [
   {
     icon: <Compass size={40} aria-hidden="true" />,
     title: 'Start exploring',
-    body: 'Open a project from the Overview, or use Search (the magnifier at the top) to jump anywhere. You can bring your own data from Settings → Import snapshot, and replay this guide any time from Help & guide.',
+    body: 'Open a project from the Overview, or use Search (the magnifier at the top) to jump anywhere. Bring your own data from Settings, pick one of eight themes, and replay this guide any time from Help & guide.',
   },
 ];
 

@@ -53,12 +53,28 @@ const browser = await chromium.launch({ channel: 'chrome', headless: true });
   await page.reload({ waitUntil: 'load' });
   await page.waitForTimeout(200);
   check('theme preference persists after reload', (await page.evaluate(() => document.documentElement.dataset.theme)) === 'light');
-  // Connections has a working theme control too
+  // Settings has the full theme gallery (8 presets + System)
   await page.goto(BASE + '/#/connections', { waitUntil: 'load' });
+  await page.waitForTimeout(300);
+  check('settings shows the theme gallery with 9 choices', (await page.locator('section[aria-labelledby="conn-theme-title"] .theme-card').count()) === 9);
+  await page.getByRole('button', { name: /Ocean/ }).click();
+  await page.waitForTimeout(180);
+  const oceanState = await page.evaluate(() => ({ id: document.documentElement.dataset.themeId, mode: document.documentElement.dataset.theme, bg: getComputedStyle(document.documentElement).getPropertyValue('--bg').trim().toUpperCase() }));
+  check('Ocean theme applies its own dark palette', oceanState.id === 'ocean' && oceanState.mode === 'dark' && oceanState.bg === '#07131C', JSON.stringify(oceanState));
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForTimeout(250);
+  check('custom theme persists after reload', (await page.evaluate(() => document.documentElement.dataset.themeId)) === 'ocean');
   await page.waitForTimeout(200);
-  await page.locator('.conn-page .segmented').first().getByRole('button', { name: 'Dark' }).click();
-  await page.waitForTimeout(120);
-  check('connections theme control switches back to dark', (await page.evaluate(() => document.documentElement.dataset.theme)) === 'dark');
+  await page.getByRole('button', { name: /Sand/ }).click();
+  await page.waitForTimeout(180);
+  const sandState = await page.evaluate(() => ({ id: document.documentElement.dataset.themeId, mode: document.documentElement.dataset.theme, bg: getComputedStyle(document.documentElement).getPropertyValue('--bg').trim().toUpperCase() }));
+  check('Sand theme applies its own light palette', sandState.id === 'sand' && sandState.mode === 'light' && sandState.bg === '#FBF5EA', JSON.stringify(sandState));
+  await page.getByRole('button', { name: /Plum/ }).click();
+  await page.waitForTimeout(150);
+  check('Plum theme switches back to dark composition', (await page.evaluate(() => document.documentElement.dataset.themeId)) === 'plum' && (await page.evaluate(() => document.documentElement.dataset.theme)) === 'dark');
+  await page.getByRole('button', { name: /^Midnight/ }).click();
+  await page.waitForTimeout(150);
+  check('Midnight theme restores the default identity', (await page.evaluate(() => document.documentElement.dataset.themeId)) === 'dark' && (await page.evaluate(() => document.documentElement.dataset.theme)) === 'dark');
   // Dark theme defaults to the 76px rail; sidebar can expand and collapse again
   check('dark theme defaults to collapsed rail', await page.locator('.app-shell.is-collapsed').count() === 1);
   await page.getByRole('button', { name: 'Expand sidebar' }).click();
@@ -606,6 +622,7 @@ for (const vp of [{ w: 1536, h: 1024 }, { w: 1024, h: 768 }, { w: 768, h: 1024 }
   await page.waitForTimeout(260);
   const sheetText = await page.locator('.more-sheet').innerText();
   check('menu sheet includes Help & guide and feedback toggles', sheetText.includes('Help & guide') && sheetText.includes('Sound') && sheetText.includes('Touch feedback'));
+  check('menu sheet shows the compact theme picker with 9 choices', (await page.locator('.more-sheet .theme-picker.is-compact .theme-swatch-btn').count()) === 9);
   await page.locator('.more-sheet .sheet-switch', { hasText: 'Sound' }).click();
   await page.waitForTimeout(180);
   const fb = await page.evaluate(() => JSON.parse(localStorage.getItem('pulse.v1.feedback') || '{}'));
@@ -635,6 +652,43 @@ for (const vp of [{ w: 1536, h: 1024 }, { w: 1024, h: 768 }, { w: 768, h: 1024 }
   await page.waitForTimeout(300);
   check('connections page includes sound and touch feedback switches', (await page.locator('#feedback [role="switch"]').count()) === 2);
   check('connections page links to Help & guide', (await page.locator('#help-card a[href="#/help"]').count()) === 1);
+  await context.close();
+}
+
+/* ====================== 15. Sheets close by swiping down ================== */
+{
+  const { context, page } = await openPage(browser, { theme: 'light', width: 390, height: 844, mobile: true, hash: '#/' });
+  await page.getByRole('button', { name: 'Menu and settings' }).click();
+  await page.waitForTimeout(300);
+  check('settings sheet opens for swipe test', await page.locator('.more-sheet').isVisible());
+  const client = await context.newCDPSession(page);
+  const dragDown = async (x, y, distances) => {
+    await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    for (const d of distances) {
+      await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + d }] });
+      await page.waitForTimeout(35);
+    }
+    await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+  await dragDown(195, 420, [30, 70, 120, 170, 220]);
+  await page.waitForTimeout(320);
+  check('swiping the settings sheet down closes it', (await page.locator('.more-sheet').count()) === 0);
+  // A short drag snaps back open instead of closing
+  await page.getByRole('button', { name: 'Menu and settings' }).click();
+  await page.waitForTimeout(300);
+  await dragDown(195, 420, [8, 20, 32]);
+  await page.waitForTimeout(320);
+  check('short drag on settings sheet snaps back open', await page.locator('.more-sheet').isVisible());
+  // Tapping outside still closes as before
+  await page.locator('.modal-backdrop').click({ position: { x: 10, y: 10 } });
+  await page.waitForTimeout(250);
+  check('backdrop tap still closes the settings sheet', (await page.locator('.more-sheet').count()) === 0);
+  // Mobile menu sheet theme switch changes palette on the fly
+  await page.getByRole('button', { name: 'Menu and settings' }).click();
+  await page.waitForTimeout(300);
+  await page.locator('.more-sheet').getByRole('button', { name: /Forest theme/ }).click();
+  await page.waitForTimeout(220);
+  check('picking Forest from the phone menu applies the theme', (await page.evaluate(() => document.documentElement.dataset.themeId)) === 'forest');
   await context.close();
 }
 

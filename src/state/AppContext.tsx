@@ -14,9 +14,11 @@ import type {
   ResolvedTheme,
   ResourceType,
   SourceInfo,
+  ThemeId,
   ThemePref,
   WorkspaceMeta,
 } from '../lib/types';
+import { DEFAULT_THEME, getThemeDef, resolveThemeId } from '../lib/themes';
 import { DEMO_META, buildDemoSnapshot } from '../lib/demo';
 import { deriveWorkspace, type RangeSelection, type WorkspaceModel } from '../lib/derive';
 import { describeSource } from '../lib/sources';
@@ -94,6 +96,8 @@ interface DatasetState {
 interface AppContextValue {
   /* theme */
   themePref: ThemePref;
+  /** Concrete preset id in use (System resolves to 'dark' or 'light'). */
+  themeId: ThemeId;
   resolvedTheme: ResolvedTheme;
   setThemePref: (pref: ThemePref) => void;
   toggleTheme: () => void;
@@ -269,10 +273,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   /* ------------------------------- theme ---------------------------------- */
   const [themePref, setThemePrefState] = useState<ThemePref>(() => {
     const stored = readJSON<ThemePref | null>(STORAGE_KEYS.theme, null, (v): v is ThemePref => isThemePref(v));
-    return stored ?? 'dark';
+    return stored ?? DEFAULT_THEME;
   });
   const systemDark = useMediaQuery('(prefers-color-scheme: dark)');
-  const resolvedTheme: ResolvedTheme = themePref === 'system' ? (systemDark ? 'dark' : 'light') : themePref;
+  const themeId: ThemeId = resolveThemeId(themePref, systemDark);
+  const resolvedTheme: ResolvedTheme = getThemeDef(themeId).mode;
 
   /* --------------------------- feedback & tour ----------------------------- */
   const [feedback, setFeedbackState] = useState<FeedbackPrefs>(() => getFeedbackPrefs());
@@ -291,15 +296,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const root = document.documentElement;
     root.dataset.theme = resolvedTheme;
+    root.dataset.themeId = themeId;
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', resolvedTheme === 'dark' ? '#101113' : '#FFFCFA');
-  }, [resolvedTheme]);
+    if (meta) meta.setAttribute('content', getThemeDef(themeId).themeColor);
+  }, [resolvedTheme, themeId]);
 
   const setThemePref = useCallback((pref: ThemePref) => {
     setThemePrefState(pref);
     writeJSON(STORAGE_KEYS.theme, pref);
   }, []);
   const toggleTheme = useCallback(() => {
+    // Quick toggle jumps between the two original Pulse identities.
     setThemePref(resolvedTheme === 'dark' ? 'light' : 'dark');
   }, [resolvedTheme, setThemePref]);
 
@@ -598,6 +605,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const value: AppContextValue = {
     themePref,
+    themeId,
     resolvedTheme,
     setThemePref,
     toggleTheme,

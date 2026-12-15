@@ -88,7 +88,17 @@ export function clearPulseLocal(): string[] {
 /* ------------------------------ validators ------------------------------- */
 
 export function isThemePref(v: unknown): v is ThemePref {
-  return v === 'dark' || v === 'light' || v === 'system';
+  return (
+    v === 'dark' ||
+    v === 'light' ||
+    v === 'system' ||
+    v === 'ocean' ||
+    v === 'forest' ||
+    v === 'ember' ||
+    v === 'plum' ||
+    v === 'sand' ||
+    v === 'paper'
+  );
 }
 
 export function isStringRecord(v: unknown): v is Record<string, string> {

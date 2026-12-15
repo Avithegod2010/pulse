@@ -64,9 +64,9 @@ separate verified source.
 
 ### Phase 5 — Verification
 - [x] `npm run typecheck` (app + worker adapter) clean
-- [x] `npm run test` — 49/49 passing
+- [x] `npm run test` — 51/51 passing
 - [x] `npm run build` — production build succeeds
-- [x] `npm run e2e` — 172/172 checks pass on dev server, 0 console errors
+- [x] `npm run e2e` — 183/183 checks pass on dev server, 0 console errors
 - [x] Same E2E suite against `npm run preview` (production build)
 - [x] Screenshot comparison against references; discrepancies fixed (chart label clipping,
       tooltip placement, phone composition, toolbar wrapping, caption clipping, table alignment)
@@ -99,6 +99,19 @@ separate verified source.
       indicator and switch thumb, press-scale feedback on touch devices; all disabled under reduced motion.
 - [x] Tests: 49 unit tests, 172 E2E checks (guide flow + replay, Help, feedback toggles, mobile filters).
 - [x] Android sync (assets + manifest) and updated APK built via the private cloud builder.
+
+### Phase 8 — Complete themes & sheet dismissal (added 2026-12-15)
+- [x] Eight complete themes plus System: Midnight, Daylight, Ocean, Forest, Ember, Plum, Sand,
+      Paper. Full semantic token overrides in `themes.css` (`data-theme-id`), metadata in
+      `src/lib/themes.ts`, `data-theme` still tracks dark/light composition. Contrast-audited
+      AA >= 4.5:1 for every preset; legacy stored values remain valid.
+- [x] ThemePicker (full preview cards in Settings, compact swatches in profile menu and phone
+      sheet); quick topbar toggle still jumps Midnight <-> Daylight; `pulse.v1.theme` persists.
+- [x] Bottom sheets close by swiping down from the top/grabber, or scrolling past the end;
+      short drags snap back; visible grabber + hint. Works for settings, resource, meter and
+      incident sheets via the shared Modal.
+- [x] Tests: 51 unit tests, 183 E2E checks (theme gallery, palette, persistence, sheet swipe).
+- [x] Android sync + updated APK signed with the stable `pulse-debug` profile (in-place update).
 
 ## Deliberate, documented deviations from mockups
 - Demo values are internally consistent rather than copied from illustrations (93,630 requests;

@@ -23,14 +23,15 @@ accessible SVG components. Licensed under the [MIT License](LICENSE).
 | **Resources** | Workers, KV namespaces and D1 grouped by project. Search, type, environment, favourites and sorting filters; expandable groups; 7-day activity sparklines; saved views; inspector with activity bars, dependencies, hostnames, latest deploy, local favourites and notes; retire-safety warning on zero-activity resources. Unmapped resources are preserved. |
 | **Usage & limits** | Each Cloudflare meter shown separately with usage, remaining, unit, limit, period, reset time (IST) and source: Workers requests, KV reads/writes/lists/deletes, D1 storage, Workers AI, Builds. Selecting a row shows its trend and details. Upcoming resets grouped by timestamp. Optional providers (GitHub Actions, Firecrawl, Tavily, Exa, Supermemory) stay disconnected; GitHub compute, artifacts and caches are separate planned meters. |
 | **Incidents** | Inbox with search, project filter and All/Open/Resolved tabs. Detail view with stats, per-minute error timeline, redacted log excerpt with sanitized copy, checklist, local acknowledgment and honest unavailable states. |
-| **Connections & settings** | Source mode, observation window, last sync (IST + UTC), read coverage (Covered / Simulated / Missing), permission gaps, import/export with validation, reset-to-demo confirmation, server-side live adapter guidance with a real `/api/snapshot` probe, optional provider setup guidance, theme preference, sidebar control and local-data reset. |
+| **Connections & settings** | Source mode, observation window, last sync (IST + UTC), read coverage (Covered / Simulated / Missing), permission gaps, import/export with validation, reset-to-demo confirmation, server-side live adapter guidance with a real `/api/snapshot` probe, optional provider setup guidance, an **eight-theme gallery plus System**, sound/touch feedback, Help & guide link, sidebar control and local-data reset. |
 | **Android app** | Native shell around the same responsive web app (Capacitor, app id `dev.pulse.app`). Bundles the built assets offline; no remote URL is loaded. |
 | **Guide & feedback** | Five-step welcome guide on first launch (replayable from Help & guide), a Help page with quick start, badge glossary, import steps and FAQ, plus on-device sound, haptics and vibration with independent Sound / Touch feedback switches in Settings and the phone menu. |
 
 Global: command palette (`Ctrl K` / `⌘ K`) searching projects, resources, incidents, pages
-and actions; notification inbox with the same deduplicated alerts; theme toggle; toasts;
+and actions; notification inbox with the same deduplicated alerts; quick theme toggle; toasts;
 skip link; focus-visible outlines; tooltips; reduced-motion support; phone header, bottom
-navigation and bottom-sheet detail views.
+navigation and bottom-sheet detail views that close by swiping down (or scrolling down past
+the end) as well as tapping outside or pressing Esc.
 
 ---
 
@@ -47,10 +48,10 @@ npm run dev          # http://localhost:5173
 | --- | --- |
 | `npm run dev` | Vite development server |
 | `npm run typecheck` | Type check app + worker adapter |
-| `npm run test` | 49 Vitest unit tests (validation, derivation, persistence, feedback, sanitizers, formatters) |
+| `npm run test` | 51 Vitest unit tests (validation, derivation, persistence, feedback, themes, sanitizers, formatters) |
 | `npm run build` | Type check + production build into `dist/` |
 | `npm run preview` | Serve the production build at http://localhost:4173 |
-| `npm run e2e` | 172 Playwright checks against a running server |
+| `npm run e2e` | 183 Playwright checks against a running server |
 | `npm run shots` | Reference-matching screenshots into `shots/` |
 | `npm run shots:extra` | Extra viewports and dark inner screens into `shots/` |
 | `npm run android:sync` | Build web app + sync assets into the Android project |
@@ -92,6 +93,31 @@ files, requests no audio permission and adds no plugin dependency. Both default 
 are stored in `pulse.v1.feedback`.
 
 ---
+
+## Themes
+
+Eight complete themes plus **System** (follows the device between Midnight and Daylight),
+selectable from Settings → Appearance, the desktop profile menu and the phone menu sheet.
+Every theme overrides the full semantic palette — surfaces, text, accent, charts, status
+colours, shadows and focus rings — not just an accent colour.
+
+| Theme | Mode | Character |
+| --- | --- | --- |
+| **Midnight** | Dark | Pulse orange on deep charcoal (original default) |
+| **Daylight** | Light | Warm paper with burnt orange (original light theme) |
+| **Ocean** | Dark | Bright azure on deep navy |
+| **Forest** | Dark | Fresh moss green on night pine |
+| **Ember** | Dark | Warm coral on fireplace dark |
+| **Plum** | Dark | Orchid violet on aubergine |
+| **Sand** | Light | Deep teal on sun-warmed cream |
+| **Paper** | Light | Cobalt blue on cool newsprint |
+
+The quick theme button in the top bar still jumps between Midnight and Daylight. Theme choice
+is stored under `pulse.v1.theme`; System is stored as `system`. Tokens live in
+`src/styles/tokens.css` (base Midnight/Daylight) and `src/styles/themes.css` (all preset
+overrides, with accent and status tints derived via `color-mix`). A contrast audit of every
+preset's normal-text pairs (text, muted, faint, accent links, status text/badges, primary
+button) confirmed AA ≥ 4.5:1. Existing stored values `dark`, `light` and `system` remain valid.
 
 ## Data model
 
@@ -196,13 +222,14 @@ no remote writes.
 
 Mobile-first polish: solid bottom navigation, compact project cards, a compact needs-attention
 list on Overview, collapsible advanced resource filters, one-line incident cards, understated
-usage rows, calm route/card/sheet motion (all disabled under reduced motion) and a first-launch
-welcome guide with a Help page.
+usage rows, calm route/card/sheet motion (all disabled under reduced motion), a first-launch
+welcome guide with a Help page, complete selectable themes, and bottom sheets that close by
+swiping down (grabber affordance plus handler; short drags snap back).
 
 Design reference mockups are not included in this repository and are never imported,
 bundled or served by the app. Contrast of key text/background pairs was measured
-(WCAG AA ≥ 4.5:1 for normal text) in both themes; light-theme helper text was darkened
-to reach 4.9:1+.
+(WCAG AA ≥ 4.5:1 for normal text) in both base themes and all six custom presets;
+light-theme helper text was darkened to reach 4.9:1+.
 
 ---
 
@@ -213,10 +240,10 @@ Run from the repository root:
 | Check | Result |
 | --- | --- |
 | `npm run typecheck` (app + worker adapter) | pass |
-| `npm run test` | 49 / 49 unit tests pass |
+| `npm run test` | 51 / 51 unit tests pass |
 | `npm run build` | pass (Vite production build, no reference PNGs in `dist/`) |
-| `npm run e2e` (dev server) | 172 / 172 checks pass, 0 console errors |
-| `npm run e2e` (production build via `vite preview`) | 172 / 172 checks pass, 0 console errors |
+| `npm run e2e` (dev server) | 183 / 183 checks pass, 0 console errors |
+| `npm run e2e` (production build via `vite preview`) | 183 / 183 checks pass, 0 console errors |
 | Layout checks at 1536×1024, 1024×768, 768×1024, 390×844 | no horizontal overflow on any route |
 
 E2E coverage includes: theme + sidebar persistence, date range presets/custom/persisted,
@@ -231,11 +258,13 @@ reset-all-local-data clearing the saved snapshot, stale and partial/limit-reache
 snapshots, verified-zero empty incident state, local adapter probe, mobile bottom
 navigation, menu sheet, detail sheets and 404 route. It also covers the first-launch
 welcome guide (persisted dismissal, replay from Help), the Help page, feedback switches in
-the phone menu and Settings, and the collapsible mobile resource filters.
+the phone menu and Settings, the collapsible mobile resource filters, all eight theme
+presets (palette variables, persistence, System/legacy validation, phone menu switching)
+and settings-sheet swipe-down dismissal (close, snap-back and backdrop tap).
 
 Unit tests cover snapshot validation and round-trip export, derivation consistency,
 coverage states, metering thresholds, sanitizer redaction, formatters, persisted snapshot
-record validation and feedback preference defaults.
+record validation, feedback preference defaults and theme preset resolution.
 
 ---
 
@@ -250,14 +279,14 @@ record validation and feedback preference defaults.
 │  ├─ main.tsx, App.tsx, router.ts
 │  ├─ lib/        types, format, sanitize, snapshot (validate/export), demo (fixture), derive (model),
 │  │              sources, projects, storage (localStorage + persisted snapshot), feedback (sound/haptics),
-│  │              providers/*
+│  │              themes (8 presets + System), providers/*
 │  ├─ state/      AppContext.tsx (theme, dataset, filters, feedback/tour, notes/favourites/views/acks, toasts)
 │  ├─ hooks/      useMediaQuery, useDismiss, chart, download
 │  ├─ components/ charts/*, layout/{AppShell, Overlays}, ui/{Ui, Modal, Menu, CodeBlock, MeterGlyph},
-│  │              icons/Glyphs, WelcomeTour, RangeMenu
+│  │              icons/Glyphs, WelcomeTour, ThemePicker, RangeMenu
 │  ├─ pages/      Overview, Projects, ProjectDetail, Resources, Usage, Incidents, Connections, Help
-│  └─ styles/     tokens + base, shell, components, overview, project, resources, usage, incidents,
-│                 connections, polish (mobile calm, motion, guide, feedback controls)
+│  └─ styles/     tokens, themes (presets), base, shell, components, overview, project, resources, usage,
+│                 incidents, connections, polish (mobile calm, motion, guide, feedback, sheet drag)
 ├─ worker/        wrangler.toml, src/index.ts, README.md   (prepared adapter, not deployed)
 ├─ android/       Capacitor Android project (app/, gradlew, vendored capacitor-android/, synced web assets)
 ├─ scripts/       e2e.mjs, screenshots.mjs, screenshots-extra.mjs, sync-android.mjs, start-dev.mjs

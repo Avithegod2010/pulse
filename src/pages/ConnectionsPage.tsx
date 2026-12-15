@@ -15,12 +15,9 @@ import {
   BookOpen,
   PlayCircle,
   Volume2,
-  Monitor,
-  Moon,
   Plug,
   RotateCcw,
   ShieldCheck,
-  Sun,
   Trash2,
   Upload,
   RefreshCw,
@@ -28,11 +25,12 @@ import {
 import { useApp } from '../state/AppContext';
 import { ConfirmDialog } from '../components/ui/Modal';
 import { ProviderGlyph } from '../components/icons/Glyphs';
-import { Badge, Button, Segmented, cx } from '../components/ui/Ui';
+import { Badge, Button, cx } from '../components/ui/Ui';
+import { ThemePicker } from '../components/ThemePicker';
 import { probeLiveAdapter, type LiveProbeResult } from '../lib/providers/cloudflareWorkerProvider';
 import { triggerFeedback } from '../lib/feedback';
 import { fmtDayFull, fmtIstDateTime, fmtIstShort, fmtUtcDateTime, pluralize } from '../lib/format';
-import type { CoverageState, ThemePref } from '../lib/types';
+import type { CoverageState } from '../lib/types';
 import type { Route } from '../router';
 
 type ConnectionsRoute = Extract<Route, { name: 'connections' }>;
@@ -64,8 +62,6 @@ export function ConnectionsPage({ route }: { route: ConnectionsRoute }) {
     meta,
     source,
     dataMode,
-    themePref,
-    setThemePref,
     importError,
     dismissImportError,
     importSnapshotFile,
@@ -429,22 +425,10 @@ export function ConnectionsPage({ route }: { route: ConnectionsRoute }) {
           <h2 id="conn-theme-title" className="section-title">
             Appearance
           </h2>
-          <p className="section-sub">Dark is the primary Pulse direction; light uses warm white with a deeper orange. Saved on this device.</p>
-          <div className="conn-theme-row">
-            <span className="conn-field-label">Theme preference</span>
-            <Segmented<ThemePref>
-              ariaLabel="Theme preference"
-              value={themePref}
-              onChange={(v) => {
-                setThemePref(v);
-                pushToast(`Theme set to ${v}`, 'info');
-              }}
-              options={[
-                { value: 'light', label: 'Light', icon: <Sun size={15} aria-hidden="true" /> },
-                { value: 'dark', label: 'Dark', icon: <Moon size={15} aria-hidden="true" /> },
-                { value: 'system', label: 'System', icon: <Monitor size={15} aria-hidden="true" /> },
-              ]}
-            />
+          <p className="section-sub">Eight complete themes plus System. Every surface, chart and status colour follows the palette; saved on this device.</p>
+          <div className="conn-theme-picker">
+            <span className="conn-field-label">Theme</span>
+            <ThemePicker compact={isMobile} />
           </div>
           {!isMobile && (
             <div className="conn-theme-row">

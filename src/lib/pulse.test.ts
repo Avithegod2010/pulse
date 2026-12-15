@@ -20,8 +20,9 @@ import { describeSource, isSnapshotStale } from './sources';
 import { parseSnapshot, serializeSnapshot, snapshotFileName } from './snapshot';
 import { sanitizeLogLines, sanitizeText } from './sanitize';
 import { loadManualSnapshot } from './providers/manualSnapshotAdapter';
-import { decodePersistedSnapshot, encodePersistedSnapshot, PERSISTED_SNAPSHOT_VERSION } from './storage';
+import { decodePersistedSnapshot, encodePersistedSnapshot, isThemePref, PERSISTED_SNAPSHOT_VERSION } from './storage';
 import { DEFAULT_FEEDBACK, getFeedbackPrefs, setFeedbackPrefs, triggerFeedback } from './feedback';
+import { DEFAULT_THEME, getThemeDef, resolveThemeId, THEMES } from './themes';
 import { demoProvider } from './providers/demoProvider';
 import { probeLiveAdapter, LIVE_SNAPSHOT_ENDPOINT } from './providers/cloudflareWorkerProvider';
 import type { PulseSnapshot } from './types';
@@ -646,5 +647,35 @@ describe('feedback preferences', () => {
     expect(typeof current.sound).toBe('boolean');
     expect(setFeedbackPrefs({ sound: false }).sound).toBe(false);
     expect(setFeedbackPrefs({ sound: true }).sound).toBe(true);
+  });
+});
+
+describe('theme presets', () => {
+  it('offers eight complete presets with expected modes', () => {
+    expect(THEMES.map((t) => t.id)).toEqual(['dark', 'light', 'ocean', 'forest', 'ember', 'plum', 'sand', 'paper']);
+    expect(new Set(THEMES.map((t) => t.id)).size).toBe(8);
+    expect(THEMES.filter((t) => t.mode === 'dark').map((t) => t.id)).toEqual(['dark', 'ocean', 'forest', 'ember', 'plum']);
+    expect(THEMES.filter((t) => t.mode === 'light').map((t) => t.id)).toEqual(['light', 'sand', 'paper']);
+    for (const t of THEMES) {
+      expect(t.name.length).toBeGreaterThan(2);
+      expect(t.themeColor).toMatch(/^#[0-9A-F]{6}$/i);
+      expect(t.bg).toMatch(/^#[0-9A-F]{6}$/i);
+      expect(t.accent).toMatch(/^#[0-9A-F]{6}$/i);
+    }
+    expect(getThemeDef('ocean').mode).toBe('dark');
+    expect(getThemeDef('sand').mode).toBe('light');
+  });
+
+  it('resolves System to Midnight/Daylight and validates stored preferences', () => {
+    expect(resolveThemeId('system', true)).toBe('dark');
+    expect(resolveThemeId('system', false)).toBe('light');
+    expect(resolveThemeId('ocean', false)).toBe('ocean');
+    expect(resolveThemeId('sand', true)).toBe('sand');
+    expect(DEFAULT_THEME).toBe('dark');
+    for (const id of ['dark', 'light', 'ocean', 'forest', 'ember', 'plum', 'sand', 'paper', 'system']) {
+      expect(isThemePref(id)).toBe(true);
+    }
+    expect(isThemePref('neon')).toBe(false);
+    expect(isThemePref(null)).toBe(false);
   });
 });

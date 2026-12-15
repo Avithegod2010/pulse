@@ -1,0 +1,523 @@
+/* ==========================================================================
+   Pulse complete theme presets.
+   Base Midnight/Daylight live in tokens.css (keyed by data-theme mode).
+   Every other preset overrides the full semantic palette keyed by data-theme-id.
+   Accent/status tints are derived with color-mix so each preset stays coherent.
+   All normal-text pairs were contrast-audited (WCAG AA >= 4.5:1).
+   ========================================================================== */
+
+:root[data-theme-id='ocean'] {
+  color-scheme: dark;
+
+  --bg: #07131C;
+  --bg-soft: #0A1A26;
+  --panel: #0E2231;
+  --panel-2: #123044;
+  --panel-3: #173C55;
+  --border: #1E4158;
+  --border-strong: #2B5A78;
+  --hairline: #153043;
+
+  --text: #F2F8FC;
+  --text-2: #D3E3EE;
+  --muted: #A5BFD0;
+  --faint: #86A4B8;
+
+  --accent: #22B8F0;
+  --accent-hover: #45C7F6;
+  --accent-press: #12A5DC;
+  --accent-solid: #22B8F0;
+  --accent-solid-hover: #45C7F6;
+  --accent-contrast: #04202E;
+  --accent-text: #6FD3FA;
+
+  --sidebar-bg: #081722;
+  --sidebar-border: #123044;
+  --topbar-bg: rgba(7, 19, 28, 0.92);
+  --input-bg: #0B1D2B;
+  --track: #27465C;
+  --scrollbar: #2C536C;
+  --focus-ring: #7AD8FC;
+  --overlay: rgba(2, 8, 14, 0.68);
+  --dot-canvas: rgba(255, 255, 255, 0.11);
+
+  --success: #34D399;
+  --success-text: #6EE7B7;
+  --warning: #F5B041;
+  --warning-text: #FBD07C;
+  --danger: #F87171;
+  --danger-strong: #FCA5A5;
+  --danger-text: #FCA5A5;
+  --info: #60A5FA;
+  --info-text: #93C5FD;
+  --purple: #A78BFA;
+
+  --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
+  --accent-soft-2: color-mix(in srgb, var(--accent) 24%, transparent);
+  --accent-border: color-mix(in srgb, var(--accent) 46%, transparent);
+  --alert-bg: linear-gradient(135deg, color-mix(in srgb, var(--accent) 18%, transparent), color-mix(in srgb, var(--accent) 5%, transparent));
+  --alert-bg-solid: color-mix(in srgb, var(--accent) 11%, var(--panel));
+  --alert-border: color-mix(in srgb, var(--accent) 44%, transparent);
+  --nav-active-bg: color-mix(in srgb, var(--accent) 16%, transparent);
+
+  --success-bg: color-mix(in srgb, var(--success) 14%, transparent);
+  --success-border: color-mix(in srgb, var(--success) 32%, transparent);
+  --warning-bg: color-mix(in srgb, var(--warning) 15%, transparent);
+  --warning-border: color-mix(in srgb, var(--warning) 34%, transparent);
+  --danger-bg: color-mix(in srgb, var(--danger) 14%, transparent);
+  --danger-border: color-mix(in srgb, var(--danger) 34%, transparent);
+  --info-bg: color-mix(in srgb, var(--info) 14%, transparent);
+  --info-border: color-mix(in srgb, var(--info) 32%, transparent);
+  --purple-bg: color-mix(in srgb, var(--purple) 15%, transparent);
+  --yellow-soft: color-mix(in srgb, var(--warning) 16%, transparent);
+  --danger-solid: var(--danger);
+  --danger-solid-text: var(--panel);
+
+  --mark-color: var(--accent);
+  --chart-line: var(--accent);
+  --chart-grid: var(--border);
+  --chart-tick: var(--muted);
+  --chart-label: var(--text);
+  --chart-crosshair: color-mix(in srgb, var(--accent) 58%, transparent);
+  --chart-fill-top: color-mix(in srgb, var(--accent) 32%, transparent);
+  --chart-fill-bottom: color-mix(in srgb, var(--accent) 1.5%, transparent);
+  --spark-fill-top: color-mix(in srgb, var(--accent) 28%, transparent);
+  --accent-bar: color-mix(in srgb, var(--accent) 42%, transparent);
+  --warning-bar: color-mix(in srgb, var(--warning) 45%, transparent);
+  --danger-bar: color-mix(in srgb, var(--danger) 55%, transparent);
+
+  --tip-bg: var(--panel-2);
+  --tip-border: var(--accent);
+  --tip-text: var(--text);
+  --tip-muted: var(--muted);
+}
+
+:root[data-theme-id='forest'] {
+  color-scheme: dark;
+
+  --bg: #0A130F;
+  --bg-soft: #0D1A14;
+  --panel: #112219;
+  --panel-2: #163024;
+  --panel-3: #1C3C2D;
+  --border: #244436;
+  --border-strong: #335F4B;
+  --hairline: #1A3528;
+
+  --text: #F1F7F2;
+  --text-2: #D2E3D7;
+  --muted: #A6C1AE;
+  --faint: #86A791;
+
+  --accent: #86C95A;
+  --accent-hover: #9DD673;
+  --accent-press: #73B649;
+  --accent-solid: #86C95A;
+  --accent-solid-hover: #9DD673;
+  --accent-contrast: #0A1F0E;
+  --accent-text: #A9E27F;
+
+  --sidebar-bg: #0B1711;
+  --sidebar-border: #163024;
+  --topbar-bg: rgba(10, 19, 15, 0.92);
+  --input-bg: #0C1C14;
+  --track: #2A4A3A;
+  --scrollbar: #2F5744;
+  --focus-ring: #B2E88C;
+  --overlay: rgba(3, 9, 6, 0.68);
+  --dot-canvas: rgba(255, 255, 255, 0.10);
+
+  --success: #34D399;
+  --success-text: #6EE7B7;
+  --warning: #F5B041;
+  --warning-text: #FBD07C;
+  --danger: #F87171;
+  --danger-strong: #FCA5A5;
+  --danger-text: #FCA5A5;
+  --info: #60A5FA;
+  --info-text: #93C5FD;
+  --purple: #C084FC;
+
+  --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
+  --accent-soft-2: color-mix(in srgb, var(--accent) 24%, transparent);
+  --accent-border: color-mix(in srgb, var(--accent) 46%, transparent);
+  --alert-bg: linear-gradient(135deg, color-mix(in srgb, var(--accent) 18%, transparent), color-mix(in srgb, var(--accent) 5%, transparent));
+  --alert-bg-solid: color-mix(in srgb, var(--accent) 11%, var(--panel));
+  --alert-border: color-mix(in srgb, var(--accent) 44%, transparent);
+  --nav-active-bg: color-mix(in srgb, var(--accent) 16%, transparent);
+
+  --success-bg: color-mix(in srgb, var(--success) 14%, transparent);
+  --success-border: color-mix(in srgb, var(--success) 32%, transparent);
+  --warning-bg: color-mix(in srgb, var(--warning) 15%, transparent);
+  --warning-border: color-mix(in srgb, var(--warning) 34%, transparent);
+  --danger-bg: color-mix(in srgb, var(--danger) 14%, transparent);
+  --danger-border: color-mix(in srgb, var(--danger) 34%, transparent);
+  --info-bg: color-mix(in srgb, var(--info) 14%, transparent);
+  --info-border: color-mix(in srgb, var(--info) 32%, transparent);
+  --purple-bg: color-mix(in srgb, var(--purple) 15%, transparent);
+  --yellow-soft: color-mix(in srgb, var(--warning) 16%, transparent);
+  --danger-solid: var(--danger);
+  --danger-solid-text: var(--panel);
+
+  --mark-color: var(--accent);
+  --chart-line: var(--accent);
+  --chart-grid: var(--border);
+  --chart-tick: var(--muted);
+  --chart-label: var(--text);
+  --chart-crosshair: color-mix(in srgb, var(--accent) 58%, transparent);
+  --chart-fill-top: color-mix(in srgb, var(--accent) 32%, transparent);
+  --chart-fill-bottom: color-mix(in srgb, var(--accent) 1.5%, transparent);
+  --spark-fill-top: color-mix(in srgb, var(--accent) 28%, transparent);
+  --accent-bar: color-mix(in srgb, var(--accent) 42%, transparent);
+  --warning-bar: color-mix(in srgb, var(--warning) 45%, transparent);
+  --danger-bar: color-mix(in srgb, var(--danger) 55%, transparent);
+
+  --tip-bg: var(--panel-2);
+  --tip-border: var(--accent);
+  --tip-text: var(--text);
+  --tip-muted: var(--muted);
+}
+
+:root[data-theme-id='ember'] {
+  color-scheme: dark;
+
+  --bg: #140E0B;
+  --bg-soft: #1A120E;
+  --panel: #211712;
+  --panel-2: #2A1D17;
+  --panel-3: #34251D;
+  --border: #3D2B21;
+  --border-strong: #563D2F;
+  --hairline: #33241C;
+
+  --text: #FBF5F0;
+  --text-2: #EADBD1;
+  --muted: #C9B4A7;
+  --faint: #B39C8E;
+
+  --accent: #FF6B4A;
+  --accent-hover: #FF8163;
+  --accent-press: #E8583A;
+  --accent-solid: #FF6B4A;
+  --accent-solid-hover: #FF8163;
+  --accent-contrast: #2A0B04;
+  --accent-text: #FFA38C;
+
+  --sidebar-bg: #17100D;
+  --sidebar-border: #2A1D17;
+  --topbar-bg: rgba(20, 14, 11, 0.92);
+  --input-bg: #1B130F;
+  --track: #4A3529;
+  --scrollbar: #4A3327;
+  --focus-ring: #FFB199;
+  --overlay: rgba(8, 4, 2, 0.68);
+  --dot-canvas: rgba(255, 255, 255, 0.10);
+
+  --success: #4ADE80;
+  --success-text: #86EFAC;
+  --warning: #FBBF24;
+  --warning-text: #FCD34D;
+  --danger: #FB7185;
+  --danger-strong: #FDA4AF;
+  --danger-text: #FDA4AF;
+  --info: #60A5FA;
+  --info-text: #93C5FD;
+  --purple: #C084FC;
+
+  --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
+  --accent-soft-2: color-mix(in srgb, var(--accent) 24%, transparent);
+  --accent-border: color-mix(in srgb, var(--accent) 46%, transparent);
+  --alert-bg: linear-gradient(135deg, color-mix(in srgb, var(--accent) 18%, transparent), color-mix(in srgb, var(--accent) 5%, transparent));
+  --alert-bg-solid: color-mix(in srgb, var(--accent) 11%, var(--panel));
+  --alert-border: color-mix(in srgb, var(--accent) 44%, transparent);
+  --nav-active-bg: color-mix(in srgb, var(--accent) 16%, transparent);
+
+  --success-bg: color-mix(in srgb, var(--success) 14%, transparent);
+  --success-border: color-mix(in srgb, var(--success) 32%, transparent);
+  --warning-bg: color-mix(in srgb, var(--warning) 15%, transparent);
+  --warning-border: color-mix(in srgb, var(--warning) 34%, transparent);
+  --danger-bg: color-mix(in srgb, var(--danger) 14%, transparent);
+  --danger-border: color-mix(in srgb, var(--danger) 34%, transparent);
+  --info-bg: color-mix(in srgb, var(--info) 14%, transparent);
+  --info-border: color-mix(in srgb, var(--info) 32%, transparent);
+  --purple-bg: color-mix(in srgb, var(--purple) 15%, transparent);
+  --yellow-soft: color-mix(in srgb, var(--warning) 16%, transparent);
+  --danger-solid: var(--danger);
+  --danger-solid-text: var(--panel);
+
+  --mark-color: var(--accent);
+  --chart-line: var(--accent);
+  --chart-grid: var(--border);
+  --chart-tick: var(--muted);
+  --chart-label: var(--text);
+  --chart-crosshair: color-mix(in srgb, var(--accent) 58%, transparent);
+  --chart-fill-top: color-mix(in srgb, var(--accent) 32%, transparent);
+  --chart-fill-bottom: color-mix(in srgb, var(--accent) 1.5%, transparent);
+  --spark-fill-top: color-mix(in srgb, var(--accent) 28%, transparent);
+  --accent-bar: color-mix(in srgb, var(--accent) 42%, transparent);
+  --warning-bar: color-mix(in srgb, var(--warning) 45%, transparent);
+  --danger-bar: color-mix(in srgb, var(--danger) 55%, transparent);
+
+  --tip-bg: var(--panel-2);
+  --tip-border: var(--accent);
+  --tip-text: var(--text);
+  --tip-muted: var(--muted);
+}
+
+:root[data-theme-id='plum'] {
+  color-scheme: dark;
+
+  --bg: #100B17;
+  --bg-soft: #150E20;
+  --panel: #1B1229;
+  --panel-2: #241933;
+  --panel-3: #2E2142;
+  --border: #35264A;
+  --border-strong: #4C3868;
+  --hairline: #2D2040;
+
+  --text: #F8F3FC;
+  --text-2: #E1D5EE;
+  --muted: #BBA8D0;
+  --faint: #A590BC;
+
+  --accent: #C084FC;
+  --accent-hover: #CE9BFD;
+  --accent-press: #A96BEA;
+  --accent-solid: #C084FC;
+  --accent-solid-hover: #CE9BFD;
+  --accent-contrast: #1E0A30;
+  --accent-text: #D8AFFE;
+
+  --sidebar-bg: #130D1C;
+  --sidebar-border: #241933;
+  --topbar-bg: rgba(16, 11, 23, 0.92);
+  --input-bg: #160F21;
+  --track: #3F2D57;
+  --scrollbar: #40305A;
+  --focus-ring: #E2C4FF;
+  --overlay: rgba(6, 3, 10, 0.68);
+  --dot-canvas: rgba(255, 255, 255, 0.10);
+
+  --success: #4ADE80;
+  --success-text: #86EFAC;
+  --warning: #FBBF24;
+  --warning-text: #FCD34D;
+  --danger: #FB7185;
+  --danger-strong: #FDA4AF;
+  --danger-text: #FDA4AF;
+  --info: #7DD3FC;
+  --info-text: #BAE6FD;
+  --purple: #D8B4FE;
+
+  --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
+  --accent-soft-2: color-mix(in srgb, var(--accent) 24%, transparent);
+  --accent-border: color-mix(in srgb, var(--accent) 46%, transparent);
+  --alert-bg: linear-gradient(135deg, color-mix(in srgb, var(--accent) 18%, transparent), color-mix(in srgb, var(--accent) 5%, transparent));
+  --alert-bg-solid: color-mix(in srgb, var(--accent) 11%, var(--panel));
+  --alert-border: color-mix(in srgb, var(--accent) 44%, transparent);
+  --nav-active-bg: color-mix(in srgb, var(--accent) 16%, transparent);
+
+  --success-bg: color-mix(in srgb, var(--success) 14%, transparent);
+  --success-border: color-mix(in srgb, var(--success) 32%, transparent);
+  --warning-bg: color-mix(in srgb, var(--warning) 15%, transparent);
+  --warning-border: color-mix(in srgb, var(--warning) 34%, transparent);
+  --danger-bg: color-mix(in srgb, var(--danger) 14%, transparent);
+  --danger-border: color-mix(in srgb, var(--danger) 34%, transparent);
+  --info-bg: color-mix(in srgb, var(--info) 14%, transparent);
+  --info-border: color-mix(in srgb, var(--info) 32%, transparent);
+  --purple-bg: color-mix(in srgb, var(--purple) 15%, transparent);
+  --yellow-soft: color-mix(in srgb, var(--warning) 16%, transparent);
+  --danger-solid: var(--danger);
+  --danger-solid-text: var(--panel);
+
+  --mark-color: var(--accent);
+  --chart-line: var(--accent);
+  --chart-grid: var(--border);
+  --chart-tick: var(--muted);
+  --chart-label: var(--text);
+  --chart-crosshair: color-mix(in srgb, var(--accent) 58%, transparent);
+  --chart-fill-top: color-mix(in srgb, var(--accent) 32%, transparent);
+  --chart-fill-bottom: color-mix(in srgb, var(--accent) 1.5%, transparent);
+  --spark-fill-top: color-mix(in srgb, var(--accent) 28%, transparent);
+  --accent-bar: color-mix(in srgb, var(--accent) 42%, transparent);
+  --warning-bar: color-mix(in srgb, var(--warning) 45%, transparent);
+  --danger-bar: color-mix(in srgb, var(--danger) 55%, transparent);
+
+  --tip-bg: var(--panel-2);
+  --tip-border: var(--accent);
+  --tip-text: var(--text);
+  --tip-muted: var(--muted);
+}
+
+:root[data-theme-id='sand'] {
+  color-scheme: light;
+
+  --bg: #FBF5EA;
+  --bg-soft: #F6EEDF;
+  --panel: #FFFDF8;
+  --panel-2: #F6EEDF;
+  --panel-3: #EFE4D1;
+  --border: #E6D8C2;
+  --border-strong: #CDB99C;
+  --hairline: #EFE4D3;
+
+  --text: #231B12;
+  --text-2: #4B3E30;
+  --muted: #6A5A48;
+  --faint: #7C6A55;
+
+  --accent: #0F766E;
+  --accent-hover: #0D6A63;
+  --accent-press: #0B5A54;
+  --accent-solid: #0F766E;
+  --accent-solid-hover: #0D6A63;
+  --accent-contrast: #FFFFFF;
+  --accent-text: #0B615A;
+
+  --sidebar-bg: #FFFDF8;
+  --sidebar-border: #EFE4D3;
+  --topbar-bg: rgba(251, 245, 234, 0.94);
+  --input-bg: #FFFDF8;
+  --track: #E5D7C1;
+  --scrollbar: #D6C4AA;
+  --focus-ring: #0B615A;
+  --overlay: rgba(35, 27, 18, 0.40);
+  --dot-canvas: rgba(35, 27, 18, 0.14);
+
+  --success: #15803D;
+  --success-text: #166534;
+  --warning: #B45309;
+  --warning-text: #92400E;
+  --danger: #B91C1C;
+  --danger-strong: #991B1B;
+  --danger-text: #991B1B;
+  --info: #1D4ED8;
+  --info-text: #1E40AF;
+  --purple: #6D28D9;
+
+  --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
+  --accent-soft-2: color-mix(in srgb, var(--accent) 24%, transparent);
+  --accent-border: color-mix(in srgb, var(--accent) 46%, transparent);
+  --alert-bg: linear-gradient(135deg, color-mix(in srgb, var(--accent) 18%, transparent), color-mix(in srgb, var(--accent) 5%, transparent));
+  --alert-bg-solid: color-mix(in srgb, var(--accent) 11%, var(--panel));
+  --alert-border: color-mix(in srgb, var(--accent) 44%, transparent);
+  --nav-active-bg: color-mix(in srgb, var(--accent) 16%, transparent);
+
+  --success-bg: color-mix(in srgb, var(--success) 14%, transparent);
+  --success-border: color-mix(in srgb, var(--success) 32%, transparent);
+  --warning-bg: color-mix(in srgb, var(--warning) 15%, transparent);
+  --warning-border: color-mix(in srgb, var(--warning) 34%, transparent);
+  --danger-bg: color-mix(in srgb, var(--danger) 14%, transparent);
+  --danger-border: color-mix(in srgb, var(--danger) 34%, transparent);
+  --info-bg: color-mix(in srgb, var(--info) 14%, transparent);
+  --info-border: color-mix(in srgb, var(--info) 32%, transparent);
+  --purple-bg: color-mix(in srgb, var(--purple) 15%, transparent);
+  --yellow-soft: color-mix(in srgb, var(--warning) 16%, transparent);
+  --danger-solid: var(--danger);
+  --danger-solid-text: var(--panel);
+
+  --mark-color: var(--accent);
+  --chart-line: var(--accent);
+  --chart-grid: var(--border);
+  --chart-tick: var(--muted);
+  --chart-label: var(--text);
+  --chart-crosshair: color-mix(in srgb, var(--accent) 58%, transparent);
+  --chart-fill-top: color-mix(in srgb, var(--accent) 32%, transparent);
+  --chart-fill-bottom: color-mix(in srgb, var(--accent) 1.5%, transparent);
+  --spark-fill-top: color-mix(in srgb, var(--accent) 28%, transparent);
+  --accent-bar: color-mix(in srgb, var(--accent) 42%, transparent);
+  --warning-bar: color-mix(in srgb, var(--warning) 45%, transparent);
+  --danger-bar: color-mix(in srgb, var(--danger) 55%, transparent);
+
+  --tip-bg: var(--panel-2);
+  --tip-border: var(--accent);
+  --tip-text: var(--text);
+  --tip-muted: var(--muted);
+}
+
+:root[data-theme-id='paper'] {
+  color-scheme: light;
+
+  --bg: #F6F7F9;
+  --bg-soft: #EEF0F4;
+  --panel: #FFFFFF;
+  --panel-2: #F1F3F6;
+  --panel-3: #E8EBF0;
+  --border: #DDE1E8;
+  --border-strong: #C3C9D4;
+  --hairline: #E8EBEF;
+
+  --text: #15181D;
+  --text-2: #3A404B;
+  --muted: #59616E;
+  --faint: #6B7380;
+
+  --accent: #2563EB;
+  --accent-hover: #1D55D2;
+  --accent-press: #1A4AB9;
+  --accent-solid: #2563EB;
+  --accent-solid-hover: #1D55D2;
+  --accent-contrast: #FFFFFF;
+  --accent-text: #1D4ED8;
+
+  --sidebar-bg: #FFFFFF;
+  --sidebar-border: #E8EBEF;
+  --topbar-bg: rgba(246, 247, 249, 0.94);
+  --input-bg: #FFFFFF;
+  --track: #DDE1E8;
+  --scrollbar: #C9D0DA;
+  --focus-ring: #1D4ED8;
+  --overlay: rgba(15, 23, 42, 0.40);
+  --dot-canvas: rgba(15, 23, 42, 0.14);
+
+  --success: #15803D;
+  --success-text: #166534;
+  --warning: #B45309;
+  --warning-text: #92400E;
+  --danger: #B91C1C;
+  --danger-strong: #991B1B;
+  --danger-text: #991B1B;
+  --info: #1D4ED8;
+  --info-text: #1E40AF;
+  --purple: #6D28D9;
+
+  --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
+  --accent-soft-2: color-mix(in srgb, var(--accent) 24%, transparent);
+  --accent-border: color-mix(in srgb, var(--accent) 46%, transparent);
+  --alert-bg: linear-gradient(135deg, color-mix(in srgb, var(--accent) 18%, transparent), color-mix(in srgb, var(--accent) 5%, transparent));
+  --alert-bg-solid: color-mix(in srgb, var(--accent) 11%, var(--panel));
+  --alert-border: color-mix(in srgb, var(--accent) 44%, transparent);
+  --nav-active-bg: color-mix(in srgb, var(--accent) 16%, transparent);
+
+  --success-bg: color-mix(in srgb, var(--success) 14%, transparent);
+  --success-border: color-mix(in srgb, var(--success) 32%, transparent);
+  --warning-bg: color-mix(in srgb, var(--warning) 15%, transparent);
+  --warning-border: color-mix(in srgb, var(--warning) 34%, transparent);
+  --danger-bg: color-mix(in srgb, var(--danger) 14%, transparent);
+  --danger-border: color-mix(in srgb, var(--danger) 34%, transparent);
+  --info-bg: color-mix(in srgb, var(--info) 14%, transparent);
+  --info-border: color-mix(in srgb, var(--info) 32%, transparent);
+  --purple-bg: color-mix(in srgb, var(--purple) 15%, transparent);
+  --yellow-soft: color-mix(in srgb, var(--warning) 16%, transparent);
+  --danger-solid: var(--danger);
+  --danger-solid-text: var(--panel);
+
+  --mark-color: var(--accent);
+  --chart-line: var(--accent);
+  --chart-grid: var(--border);
+  --chart-tick: var(--muted);
+  --chart-label: var(--text);
+  --chart-crosshair: color-mix(in srgb, var(--accent) 58%, transparent);
+  --chart-fill-top: color-mix(in srgb, var(--accent) 32%, transparent);
+  --chart-fill-bottom: color-mix(in srgb, var(--accent) 1.5%, transparent);
+  --spark-fill-top: color-mix(in srgb, var(--accent) 28%, transparent);
+  --accent-bar: color-mix(in srgb, var(--accent) 42%, transparent);
+  --warning-bar: color-mix(in srgb, var(--warning) 45%, transparent);
+  --danger-bar: color-mix(in srgb, var(--danger) 55%, transparent);
+
+  --tip-bg: var(--panel-2);
+  --tip-border: var(--accent);
+  --tip-text: var(--text);
+  --tip-muted: var(--muted);
+}
