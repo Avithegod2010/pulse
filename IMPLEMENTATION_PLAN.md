@@ -150,4 +150,5 @@ separate verified source.
 - Read-only Cloudflare API token stored as Worker secrets; re-verify GraphQL fields/limits.
 - Separate verified sources for billing, exact build minutes, D1 storage, Workers AI, logs.
 - Server-side adapters for the optional providers.
-- Publishing the local git repository to GitHub (not done yet).
+- [x] Published to GitHub: https://github.com/Avithegod2010/pulse — `main` at `d36e8f7`,
+      tag & release `v1.0.0` with the debug APK attached. CI workflow not added.

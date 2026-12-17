@@ -12,6 +12,22 @@ Built with Vite, React 19, TypeScript and CSS variables. The only runtime depend
 fonts and Capacitor (Android shell) — all free and open source. Charts are hand-built,
 accessible SVG components. Licensed under the [MIT License](LICENSE).
 
+## Quick links
+
+- **Repository:** https://github.com/Avithegod2010/pulse
+- **Latest release:** https://github.com/Avithegod2010/pulse/releases/latest
+- **Android APK:** [pulse-v1.0-debug-universal.apk](https://github.com/Avithegod2010/pulse/releases/download/v1.0.0/pulse-v1.0-debug-apk-universal-d36e8f7-2026-12-15.apk) (debug build)
+
+## Screenshots
+
+| Overview — dark | Overview — light |
+| --- | --- |
+| ![Pulse overview in the dark theme](shots/01-dark-dashboard.png) | ![Pulse overview in the light theme](shots/02-light-overview.png) |
+
+| Project detail | Phone layout |
+| --- | --- |
+| ![Pulse project detail](shots/03-project-detail.png) | ![Pulse on a phone](shots/07a-mobile-overview.png) |
+
 ---
 
 ## Features
