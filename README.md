@@ -1,32 +1,25 @@
 # Pulse
 
-Pulse is a local-first developer resource workspace for Cloudflare resources: one dense
-dashboard for requests, errors, quotas, projects, Workers, KV namespaces, D1 databases,
-incidents, usage meters and data-source health. It runs fully locally with a clearly
-labelled synthetic demo dataset and a validated snapshot import/export format. No live
-Cloudflare account is connected by default, nothing is deployed automatically, and no
-tokens or credentials are stored in this repository.
+See which Cloudflare project is using its quota, when requests spiked, and which errors need attention. Pulse runs locally with synthetic demo data, or you can import a snapshot. No Cloudflare account is connected by default, and opening the dashboard does not deploy anything.
 
-Built with Vite, React 19, TypeScript and CSS variables. The only runtime dependencies are
-`react`, `react-dom`, `lucide-react` (line icons), bundled Geist / Geist Mono variable
-fonts and Capacitor (Android shell) — all free and open source. Charts are hand-built,
-accessible SVG components. Licensed under the [MIT License](LICENSE).
+**[Run the demo locally](#run-locally)** · [Android debug APK (v1.0.0)](https://github.com/Avithegod2010/pulse/releases/download/v1.0.0/pulse-v1.0-debug-apk-universal-d36e8f7-2026-12-15.apk) · [Release notes](https://github.com/Avithegod2010/pulse/releases/tag/v1.0.0)
 
-## Quick links
+![Pulse demo dashboard showing a request spike and KV writes nearing their daily limit](shots/01-dark-dashboard.png)
 
-- **Repository:** https://github.com/Avithegod2010/pulse
-- **Latest release:** https://github.com/Avithegod2010/pulse/releases/latest
-- **Android APK:** [pulse-v1.0-debug-universal.apk](https://github.com/Avithegod2010/pulse/releases/download/v1.0.0/pulse-v1.0-debug-apk-universal-d36e8f7-2026-12-15.apk) (debug build)
+*Demo snapshot, not live account usage.* The orange line tracks requests; the quota panel shows which resource is approaching its limit.
 
 ## Screenshots
 
-| Overview — dark | Overview — light |
-| --- | --- |
-| ![Pulse overview in the dark theme](shots/01-dark-dashboard.png) | ![Pulse overview in the light theme](shots/02-light-overview.png) |
+<details>
+<summary>Light theme, project detail and phone layout</summary>
 
-| Project detail | Phone layout |
-| --- | --- |
-| ![Pulse project detail](shots/03-project-detail.png) | ![Pulse on a phone](shots/07a-mobile-overview.png) |
+![Pulse overview in the light theme](shots/02-light-overview.png)
+
+![Pulse project detail](shots/03-project-detail.png)
+
+![Pulse on a phone](shots/07a-mobile-overview.png)
+
+</details>
 
 ---
 
@@ -54,6 +47,11 @@ the end) as well as tapping outside or pressing Esc.
 ---
 
 ## Run locally
+
+Built with Vite, React 19, TypeScript and CSS variables. The only runtime dependencies are
+`react`, `react-dom`, `lucide-react` (line icons), bundled Geist / Geist Mono variable
+fonts and Capacitor (Android shell) — all free and open source. Charts are hand-built,
+accessible SVG components. Licensed under the [MIT License](LICENSE).
 
 Requirements: Node.js 20+ and npm. Use your platform's shell for the commands below.
 
