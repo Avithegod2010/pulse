@@ -261,8 +261,13 @@ function restoreLibrary(): RestoredLibrary {
       };
       const ds = datasetFromRecord(item);
       if (ds) {
-        writeJSON(STORAGE_KEYS.snapshots, encodeSnapshotLibrary(id, [item]));
-        removeKey(STORAGE_KEYS.snapshot);
+        const library = encodeSnapshotLibrary(id, [item]);
+        if (
+          writeJSON(STORAGE_KEYS.snapshots, library) &&
+          JSON.stringify(readJSON<unknown>(STORAGE_KEYS.snapshots, null)) === JSON.stringify(library)
+        ) {
+          removeKey(STORAGE_KEYS.snapshot);
+        }
         return { dataset: ds, items: [item], activeId: id };
       }
     }
